@@ -193,8 +193,8 @@ func (r *Raft) Status() Status {
 }
 
 // Votes returns the peers that have granted this candidate their vote in the
-// current term, itself included, in ID order. It is empty unless the node is
-// a candidate.
+// current term, itself included, in ID order. For a leader these are the votes
+// that elected it. It is empty for a follower.
 func (r *Raft) Votes() []int {
 	var out []int
 	for _, p := range r.peers {
@@ -282,7 +282,6 @@ func (r *Raft) becomeCandidate() {
 func (r *Raft) becomeLeader() {
 	r.role = Leader
 	r.leader = r.id
-	r.votes = nil
 	r.heartbeatElapsed = 0
 	r.electionElapsed = 0
 	r.prs = make(map[int]*progress, len(r.peers))
