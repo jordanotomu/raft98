@@ -42,6 +42,11 @@ type Config struct {
 	// are 20x and successful AppendEntries acks 5x more likely to be crash
 	// points: those are the replies that promise something durable.
 	CrashAfterSend float64
+	// ClockSkew makes clocks run at different speeds: each time a node
+	// starts, its tick lasts between TickMs/(1+ClockSkew) and
+	// TickMs*(1+ClockSkew). A leader with a slow clock stays convinced it
+	// leads long after the others have replaced it.
+	ClockSkew float64
 	// MaxEvents aborts the run (by panicking with ErrEventBudget) after this
 	// many events, so a livelock fails a test instead of hanging it.
 	MaxEvents uint64
@@ -137,6 +142,7 @@ type Node struct {
 	Storage     *raft.MemoryStorage
 	Replica     *kv.Replica // nil while crashed
 	incarnation int
+	tickMs      int64
 	paused      bool
 	held        []func() // events that arrived while paused
 }
@@ -307,8 +313,16 @@ func (c *Cluster) boot(n *Node) {
 	}
 	n.Replica = rep
 	c.observe(n)
+	n.tickMs = c.cfg.TickMs
+	if skew := c.cfg.ClockSkew; skew > 0 {
+		f := 1 + c.rng.Float64()*skew
+		if c.rng.IntN(2) == 0 {
+			f = 1 / f
+		}
+		n.tickMs = max(1, int64(float64(n.tickMs)*f))
+	}
 	// Random phase so nodes do not tick in lockstep.
-	c.After(1+c.rng.Int64N(c.cfg.TickMs), func() { c.tick(n, inc) })
+	c.After(1+c.rng.Int64N(n.tickMs), func() { c.tick(n, inc) })
 }
 
 func (c *Cluster) tick(n *Node, inc int) {
@@ -319,7 +333,7 @@ func (c *Cluster) tick(n *Node, inc int) {
 		n.Replica.Tick()
 		c.observe(n)
 	}
-	c.After(c.cfg.TickMs, func() { c.tick(n, inc) })
+	c.After(n.tickMs, func() { c.tick(n, inc) })
 }
 
 // observe runs the safety checker against n and reports role changes.
@@ -449,6 +463,17 @@ func (c *Cluster) SetDropRate(p float64) { c.cfg.DropRate = p }
 
 // SetDelay changes the per-message delay range.
 func (c *Cluster) SetDelay(minMs, maxMs int64) { c.cfg.MinDelayMs, c.cfg.MaxDelayMs = minMs, maxMs }
+
+// SetClockSkew changes Config.ClockSkew. With 0 every running clock is
+// corrected at once; otherwise nodes pick up a new speed when they restart.
+func (c *Cluster) SetClockSkew(skew float64) {
+	c.cfg.ClockSkew = skew
+	if skew == 0 {
+		for _, n := range c.nodes {
+			n.tickMs = c.cfg.TickMs
+		}
+	}
+}
 
 func (c *Cluster) connected(a, b int) bool { return c.group[a-1] == c.group[b-1] }
 

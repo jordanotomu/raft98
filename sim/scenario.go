@@ -73,11 +73,18 @@ func Run(sc Scenario) (rep Report) {
 		SnapshotEvery:  8 + pr.Uint64N(40),
 		MaxEvents:      5_000_000,
 		CrashAfterSend: []float64{0, 0.0005, 0.002}[pr.IntN(3)],
+		ClockSkew:      []float64{0, 0.5, 2}[pr.IntN(3)],
 	}
+	if pr.IntN(3) == 0 {
+		// Timeouts this short overlap all the time: several candidates per
+		// term, split votes, and voters that crash while two of them ask.
+		cfg.ElectionTick, cfg.HeartbeatTick = 4, 1
+	}
+	timeout := []int64{50, 100, 400}[pr.IntN(3)]
 	maxDrop := pr.Float64() * 0.3
 	rep.Nodes = sc.Nodes
-	rep.Params = fmt.Sprintf("nodes=%d clients=%d delay=1-%dms dup=%.3f maxdrop=%.2f batch=%d snapshotEvery=%d crashpoints=%.4f",
-		sc.Nodes, sc.Clients, cfg.MaxDelayMs, cfg.DupRate, maxDrop, cfg.MaxEntries, cfg.SnapshotEvery, cfg.CrashAfterSend)
+	rep.Params = fmt.Sprintf("nodes=%d clients=%d delay=1-%dms dup=%.3f maxdrop=%.2f batch=%d snapshotEvery=%d crashpoints=%.4f skew=%.1f electionTick=%d clientTimeout=%dms",
+		sc.Nodes, sc.Clients, cfg.MaxDelayMs, cfg.DupRate, maxDrop, cfg.MaxEntries, cfg.SnapshotEvery, cfg.CrashAfterSend, cfg.ClockSkew, cfg.ElectionTick, timeout)
 
 	var trace []string
 	cfg.Hooks.OnEvent = func(e Event) {
@@ -96,7 +103,7 @@ func Run(sc Scenario) (rep Report) {
 	}()
 
 	c := New(cfg)
-	w := NewWorkload(c, WorkloadConfig{Clients: sc.Clients})
+	w := NewWorkload(c, WorkloadConfig{Clients: sc.Clients, TimeoutMs: timeout})
 	w.Start()
 
 	// Chaos phase.
@@ -106,11 +113,15 @@ func Run(sc Scenario) (rep Report) {
 	chaos.stopped = true
 	c.cfg.CrashAfterSend = 0
 
-	// Recovery phase: repair everything and demand progress.
+	// Recovery phase: repair everything and demand progress. Raft promises
+	// safety under any timing, but progress only while messages travel much
+	// faster than elections time out (section 5.6), so clocks and delays
+	// have to be sane again too.
 	w.Stop()
 	c.Heal()
 	c.SetDropRate(0)
-	c.SetDelay(1, cfg.MaxDelayMs)
+	c.SetClockSkew(0)
+	c.SetDelay(1, int64(cfg.ElectionTick))
 	for _, n := range c.Nodes() {
 		c.Resume(n.ID)
 		c.Restart(n.ID)
