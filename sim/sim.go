@@ -74,6 +74,7 @@ type MessageEvent struct {
 	SentAt    int64        `json:"sentAt"`
 	DeliverAt int64        `json:"deliverAt"`
 	Dropped   bool         `json:"dropped"`
+	Label     string       `json:"label,omitempty"` // client operation, for ClientRequest/ClientReply
 }
 
 type event struct {
@@ -416,8 +417,13 @@ func (c *Cluster) Leader() int {
 // Submit sends a client operation to node id after a network delay, and
 // calls done with the result after another delay. If the node is down, or
 // crashes before answering, done is never called.
+//
+// The request and reply are reported to Hooks.OnMessage as "ClientRequest"
+// and "ClientReply" events with node ID 0 standing for the client.
 func (c *Cluster) Submit(id int, op kv.Op, done func(kv.Result)) {
-	c.After(c.delay(), func() {
+	d := c.delay()
+	c.emitClient("ClientRequest", 0, id, d, op.String(), true)
+	c.After(d, func() {
 		n := c.Node(id)
 		if !n.Up() {
 			return
@@ -427,9 +433,29 @@ func (c *Cluster) Submit(id int, op kv.Op, done func(kv.Result)) {
 			return
 		}
 		n.Replica.Submit(op, func(res kv.Result) {
-			c.After(c.delay(), func() { done(res) })
+			d := c.delay()
+			label := string(res.Err)
+			if res.Err == kv.OK {
+				label = "ok"
+				if op.Kind == kv.OpGet {
+					label = fmt.Sprintf("%q", res.Value)
+				}
+			}
+			c.emitClient("ClientReply", id, 0, d, label, res.Err == kv.OK)
+			c.After(d, func() { done(res) })
 		})
 		c.observe(n)
+	})
+}
+
+func (c *Cluster) emitClient(typ string, from, to int, d int64, label string, ok bool) {
+	if c.cfg.Hooks.OnMessage == nil {
+		return
+	}
+	c.msgID++
+	c.cfg.Hooks.OnMessage(MessageEvent{
+		ID: c.msgID, Type: typ, From: from, To: to, OK: ok,
+		SentAt: c.now, DeliverAt: c.now + d, Label: label,
 	})
 }
 

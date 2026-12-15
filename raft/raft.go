@@ -186,6 +186,9 @@ func (r *Raft) Status() Status {
 		LastTerm:  r.log.lastTerm(),
 		SnapIndex: r.log.snapIndex,
 		SnapTerm:  r.log.snapTerm,
+
+		ElectionElapsed: r.electionElapsed,
+		ElectionTimeout: r.electionTimeout,
 	}
 }
 

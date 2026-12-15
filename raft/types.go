@@ -177,4 +177,8 @@ type Status struct {
 	LastTerm  uint64 `json:"lastTerm"`
 	SnapIndex uint64 `json:"snapIndex"`
 	SnapTerm  uint64 `json:"snapTerm"`
+	// ElectionElapsed and ElectionTimeout show how close a follower or
+	// candidate is to starting an election (in ticks).
+	ElectionElapsed int `json:"electionElapsed"`
+	ElectionTimeout int `json:"electionTimeout"`
 }
