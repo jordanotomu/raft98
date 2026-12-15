@@ -2,6 +2,7 @@ package raft
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -23,8 +24,10 @@ import (
 //     fsync and rename.
 //
 // Every write is fsynced before returning (unless NoSync is set), so state is
-// durable before Raft sends a message that depends on it. On load, a torn or
-// corrupt record at the tail of the WAL (a crash mid-write) is discarded.
+// durable before Raft sends a message that depends on it. On load, a torn
+// record at the tail of the WAL (a crash mid-write) is discarded; it was never
+// acknowledged. A damaged record with more log after it is not a torn write
+// but disk corruption, and the storage refuses to open.
 type FileStorage struct {
 	mu     sync.Mutex
 	dir    string
@@ -59,6 +62,12 @@ func OpenFileStorage(dir string, opts FileStorageOptions) (*FileStorage, error) 
 	if err := s.load(); err != nil {
 		return nil, err
 	}
+	// The WAL may have just been created, and syncing a file does not make
+	// its directory entry durable.
+	if err := errors.Join(s.syncDir(dir), s.syncDir(filepath.Dir(dir))); err != nil {
+		s.Close()
+		return nil, err
+	}
 	return s, nil
 }
 
@@ -88,8 +97,13 @@ func (s *FileStorage) load() error {
 	if err != nil {
 		return err
 	}
+	fi, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return err
+	}
 	var all []Entry // every entry in the WAL, possibly from before the snapshot
-	good, err := replayWAL(f, func(kind byte, payload []byte) error {
+	good, err := replayWAL(f, fi.Size(), func(kind byte, payload []byte) error {
 		switch kind {
 		case recHardState:
 			return json.Unmarshal(payload, &s.state.HardState)
@@ -129,6 +143,12 @@ func (s *FileStorage) load() error {
 	}
 	s.wal = f
 	s.state.Entries = entriesAfterSnapshot(s.state.Snapshot, all)
+	if len(all) > 0 && s.state.Snapshot.Index > 0 && all[0].Index != s.state.Snapshot.Index+1 {
+		// We crashed between writing the snapshot and rewriting the WAL.
+		// Finish the job: records appended behind the stale log would be
+		// misread on the next load.
+		return s.rewriteWAL(s.state.Entries)
+	}
 	return nil
 }
 
@@ -155,33 +175,57 @@ func entriesAfterSnapshot(snap Snapshot, all []Entry) []Entry {
 	return append([]Entry(nil), all[snap.Index-base:]...)
 }
 
-// replayWAL calls fn for each intact record and returns the offset just past
-// the last one. Reading stops quietly at a truncated or corrupt record.
-func replayWAL(r io.Reader, fn func(kind byte, payload []byte) error) (int64, error) {
+// ErrCorruptWAL means a record in the middle of the log is damaged. The node
+// must not start: entries it has acknowledged to a leader may be gone.
+var ErrCorruptWAL = errors.New("raft: wal is corrupt")
+
+// replayWAL calls fn for each intact record in r, which holds size bytes, and
+// returns the offset just past the last one. A torn record at the very end is
+// ignored. Every record is synced before the next is written, so a bad record
+// that is not the last one cannot be a torn write and is reported as
+// ErrCorruptWAL.
+func replayWAL(r io.Reader, size int64, fn func(kind byte, payload []byte) error) (int64, error) {
 	br := bufio.NewReader(r)
 	var off int64
 	var hdr [8]byte
-	for {
+	for size-off >= int64(len(hdr)) {
 		if _, err := io.ReadFull(br, hdr[:]); err != nil {
+			return off, err
+		}
+		n := int64(binary.LittleEndian.Uint32(hdr[0:4]))
+		sum := binary.LittleEndian.Uint32(hdr[4:8])
+		end := off + int64(len(hdr)) + n
+		if n == 0 {
+			// Some filesystems extend a file before its data arrives,
+			// leaving a tail of zeros.
+			rest, err := io.ReadAll(br)
+			if err != nil {
+				return off, err
+			}
+			if sum != 0 || len(bytes.Trim(rest, "\x00")) > 0 {
+				return off, fmt.Errorf("%w: empty record at offset %d", ErrCorruptWAL, off)
+			}
 			return off, nil
 		}
-		n := binary.LittleEndian.Uint32(hdr[0:4])
-		sum := binary.LittleEndian.Uint32(hdr[4:8])
-		if n == 0 || n > 1<<30 {
+		if end > size {
 			return off, nil
 		}
 		body := make([]byte, n)
 		if _, err := io.ReadFull(br, body); err != nil {
-			return off, nil
+			return off, err
 		}
 		if crc32.Checksum(body, crcTable) != sum {
+			if end < size {
+				return off, fmt.Errorf("%w: bad checksum at offset %d", ErrCorruptWAL, off)
+			}
 			return off, nil
 		}
 		if err := fn(body[0], body[1:]); err != nil {
 			return off, err
 		}
-		off += 8 + int64(n)
+		off = end
 	}
+	return off, nil
 }
 
 func encodeRecord(kind byte, v any) ([]byte, error) {
@@ -267,13 +311,21 @@ func (s *FileStorage) SetSnapshot(snap Snapshot, entries []Entry) error {
 	if err := s.atomicWrite(snapName, b); err != nil {
 		return err
 	}
+	if err := s.rewriteWAL(entries); err != nil {
+		return err
+	}
+	s.state.Snapshot = snap
+	s.state.Entries = append([]Entry(nil), entries...)
+	return nil
+}
 
-	var buf []byte
-	hs, err := encodeRecord(recHardState, s.state.HardState)
+// rewriteWAL atomically replaces the WAL with the current HardState followed
+// by entries.
+func (s *FileStorage) rewriteWAL(entries []Entry) error {
+	buf, err := encodeRecord(recHardState, s.state.HardState)
 	if err != nil {
 		return err
 	}
-	buf = append(buf, hs...)
 	if len(entries) > 0 {
 		es, err := encodeRecord(recEntries, entries)
 		if err != nil {
@@ -288,14 +340,8 @@ func (s *FileStorage) SetSnapshot(snap Snapshot, entries []Entry) error {
 	if err := s.atomicWrite(walName, buf); err != nil {
 		return err
 	}
-	f, err := os.OpenFile(filepath.Join(s.dir, walName), os.O_RDWR|os.O_APPEND, 0o644)
-	if err != nil {
-		return err
-	}
-	s.wal = f
-	s.state.Snapshot = snap
-	s.state.Entries = append([]Entry(nil), entries...)
-	return nil
+	s.wal, err = os.OpenFile(filepath.Join(s.dir, walName), os.O_RDWR|os.O_APPEND, 0o644)
+	return err
 }
 
 func (s *FileStorage) atomicWrite(name string, data []byte) error {
@@ -318,11 +364,15 @@ func (s *FileStorage) atomicWrite(name string, data []byte) error {
 	if err := os.Rename(tmp, filepath.Join(s.dir, name)); err != nil {
 		return err
 	}
+	return s.syncDir(s.dir) // persist the rename itself
+}
+
+// syncDir makes file creations and renames in dir durable.
+func (s *FileStorage) syncDir(dir string) error {
 	if s.noSync {
 		return nil
 	}
-	// Persist the rename itself.
-	d, err := os.Open(s.dir)
+	d, err := os.Open(dir)
 	if err != nil {
 		return err
 	}
