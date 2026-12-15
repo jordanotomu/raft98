@@ -12,6 +12,7 @@ var (
 	ErrNotLeader    = errors.New("raft: not the leader")
 	ErrNotReady     = errors.New("raft: leader has not committed an entry in its term yet")
 	ErrCompactAhead = errors.New("raft: cannot compact past the applied index")
+	ErrEmptyCommand = errors.New("raft: empty command (nil Data is reserved for no-ops)")
 )
 
 // Config configures a Raft node.
@@ -321,8 +322,8 @@ func (r *Raft) Propose(data []byte) (index, term uint64, err error) {
 	if r.role != Leader {
 		return 0, 0, ErrNotLeader
 	}
-	if data == nil {
-		data = []byte{} // nil Data is reserved for no-ops
+	if len(data) == 0 {
+		return 0, 0, ErrEmptyCommand
 	}
 	e := Entry{Term: r.term, Index: r.log.lastIndex() + 1, Data: data}
 	r.appendEntry(e)
