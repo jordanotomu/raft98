@@ -192,6 +192,31 @@ func (r *Raft) Status() Status {
 	}
 }
 
+// Votes returns the peers that have granted this candidate their vote in the
+// current term, itself included, in ID order. It is empty unless the node is
+// a candidate.
+func (r *Raft) Votes() []int {
+	var out []int
+	for _, p := range r.peers {
+		if r.votes[p] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// Progress returns the leader's view of every other peer, in ID order. It is
+// empty unless the node is the leader.
+func (r *Raft) Progress() []PeerProgress {
+	var out []PeerProgress
+	for _, p := range r.peers {
+		if pr := r.prs[p]; pr != nil && p != r.id {
+			out = append(out, PeerProgress{ID: p, Next: pr.next, Match: pr.match, Active: pr.recentActive})
+		}
+	}
+	return out
+}
+
 // EntryTerm returns the term of the entry at index i, if it is still in the
 // log (or is the snapshot boundary).
 func (r *Raft) EntryTerm(i uint64) (uint64, bool) { return r.log.term(i) }
@@ -397,8 +422,8 @@ func (r *Raft) Ready() Ready {
 
 // Step processes a message received from a peer.
 func (r *Raft) Step(m Message) {
-	if m.To != r.id {
-		return
+	if m.To != r.id || m.From == r.id || !slices.Contains(r.peers, m.From) {
+		return // misrouted, or from outside the cluster: must not count toward a quorum
 	}
 	switch {
 	case m.Term > r.term:
@@ -408,10 +433,11 @@ func (r *Raft) Step(m Message) {
 		}
 		elapsed, wasFollower := r.electionElapsed, r.role == Follower
 		r.becomeFollower(m.Term, leader)
-		if m.Type == MsgVote && wasFollower {
+		if leader == None && wasFollower {
 			// Figure 2: only AppendEntries from the leader or granting a
 			// vote resets the election timer. A disruptive candidate with
-			// a stale log must not keep everyone else from timing out.
+			// a stale log, or a late reply from a newer term, must not
+			// keep this node from timing out.
 			r.electionElapsed = elapsed
 		}
 	case m.Term < r.term:

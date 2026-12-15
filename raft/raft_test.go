@@ -587,3 +587,55 @@ func TestProposeOnFollowerFails(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// Only a vote granted or an AppendEntries from the leader restarts the
+// election timer (Figure 2). Merely learning of a newer term must not, or a
+// candidate that can never win keeps everyone else from standing.
+func TestNewerTermAloneDoesNotResetElectionTimer(t *testing.T) {
+	for _, m := range []Message{
+		{Type: MsgVote, From: 2, To: 1, Term: 9}, // refused: its log is behind ours
+		{Type: MsgVoteResp, From: 2, To: 1, Term: 9},
+		{Type: MsgAppResp, From: 2, To: 1, Term: 9},
+	} {
+		tn := newTestNet(t, 3)
+		tn.elect(3)
+		tn.propose(3, "x")
+		r := tn.nodes[1]
+		for range 5 {
+			r.Tick()
+		}
+		before := r.Status().ElectionElapsed
+		r.Step(m)
+		st := r.Status()
+		if st.Term != 9 || st.Vote != None {
+			t.Fatalf("%v: term %d vote %d", m.Type, st.Term, st.Vote)
+		}
+		if before == 0 || st.ElectionElapsed != before {
+			t.Errorf("%v: election timer went from %d to %d", m.Type, before, st.ElectionElapsed)
+		}
+	}
+}
+
+// A vote from a node outside the configuration must not count.
+func TestMessagesFromNonMembersIgnored(t *testing.T) {
+	tn := newTestNet(t, 3)
+	r := tn.nodes[1]
+	for r.Role() != Candidate {
+		r.Tick()
+	}
+	r.Step(Message{Type: MsgVoteResp, From: 4, To: 1, Term: r.Term(), Granted: true})
+	if r.Role() != Candidate {
+		t.Fatal("elected by a node that is not in the cluster")
+	}
+	r.Step(Message{Type: MsgVote, From: 4, To: 1, Term: 50})
+	if r.Term() == 50 {
+		t.Fatal("a non-member bumped the term")
+	}
+	if got := r.Votes(); !slices.Equal(got, []int{1}) {
+		t.Fatalf("votes = %v", got)
+	}
+	r.Step(Message{Type: MsgVoteResp, From: 2, To: 1, Term: r.Term(), Granted: true})
+	if r.Role() != Leader || len(r.Progress()) != 2 {
+		t.Fatalf("role %v, progress %+v", r.Role(), r.Progress())
+	}
+}

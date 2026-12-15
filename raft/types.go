@@ -182,3 +182,11 @@ type Status struct {
 	ElectionElapsed int `json:"electionElapsed"`
 	ElectionTimeout int `json:"electionTimeout"`
 }
+
+// PeerProgress is what a leader knows about one follower.
+type PeerProgress struct {
+	ID     int    `json:"id"`
+	Next   uint64 `json:"next"`   // nextIndex: the next entry to send
+	Match  uint64 `json:"match"`  // matchIndex: highest entry known to be replicated there
+	Active bool   `json:"active"` // answered since the last quorum check
+}
