@@ -10,6 +10,7 @@ import (
 // draw the screen from scratch, and replaces what the browser had.
 type Frame struct {
 	Full      bool       `json:"full,omitempty"`
+	Seq       uint64     `json:"seq"`   // commands carried out so far; see Demo.do
 	T         float64    `json:"t"`     // simulated milliseconds
 	Speed     float64    `json:"speed"` // simulated time per wall-clock time
 	Running   bool       `json:"running"`

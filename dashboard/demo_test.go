@@ -18,13 +18,12 @@ import (
 
 // call runs one of the dashboard's commands the way the browser would, but
 // directly on a Demo that has no Run goroutine, so tests control the clock.
-func call(t *testing.T, d *Demo, name string, a args) any {
+func call(t *testing.T, d *Demo, name string, a args) {
 	t.Helper()
-	v, err := commands[name](d, a)
+	_, err := commands[name](d, a)
 	if err != nil {
 		t.Fatalf("%s: %v", name, err)
 	}
-	return v
 }
 
 // advance moves the simulation on, in frame-sized slices.

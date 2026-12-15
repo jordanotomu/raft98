@@ -52,7 +52,8 @@ type Demo struct {
 	sides     []int
 	loss      float64
 	autoWrite bool
-	dirty     bool // something changed while the clock stood still
+	seq       uint64 // commands carried out
+	dirty     bool   // something changed while the clock stood still
 
 	msgs    []Wire
 	hidden  int
@@ -148,14 +149,26 @@ func (d *Demo) Run(ctx context.Context) {
 	}
 }
 
-// do runs fn on the simulation goroutine and waits for it.
-func (d *Demo) do(ctx context.Context, fn func() error) error {
-	errc := make(chan error, 1)
+// do runs fn on the simulation goroutine and waits for it. It returns the
+// command's sequence number: frames with at least that Seq show its effects,
+// so a browser knows when what it sees includes what it asked for.
+func (d *Demo) do(ctx context.Context, fn func() error) (uint64, error) {
+	type result struct {
+		seq uint64
+		err error
+	}
+	ch := make(chan result, 1)
 	select {
-	case d.cmds <- func() { errc <- fn(); d.dirty = true }:
-		return <-errc
+	case d.cmds <- func() {
+		err := fn()
+		d.seq++
+		d.dirty = true
+		ch <- result{d.seq, err}
+	}:
+		r := <-ch
+		return r.seq, r.err
 	case <-ctx.Done():
-		return ctx.Err()
+		return 0, ctx.Err()
 	}
 }
 
@@ -466,7 +479,7 @@ func (d *Demo) detail(id int) Detail {
 
 func (d *Demo) frame(full bool, views []NodeView) Frame {
 	f := Frame{
-		Full: full, T: d.now, Speed: d.speed, Running: d.running,
+		Full: full, Seq: d.seq, T: d.now, Speed: d.speed, Running: d.running,
 		Split: d.split, Sides: d.sides, Loss: d.loss, AutoWrite: d.autoWrite,
 		Nodes: views,
 	}

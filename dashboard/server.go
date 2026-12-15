@@ -68,10 +68,11 @@ func (d *Demo) publish() {
 
 func (d *Demo) subscribe(ctx context.Context) (*subscriber, error) {
 	s := &subscriber{frames: make(chan []byte, queueLen), behind: true}
-	return s, d.do(ctx, func() error {
+	_, err := d.do(ctx, func() error {
 		d.subs[s] = struct{}{}
 		return nil
 	})
+	return s, err
 }
 
 func (d *Demo) unsubscribe(s *subscriber) {
@@ -113,7 +114,7 @@ func (d *Demo) Handler() http.Handler {
 	mux.HandleFunc("GET /api/node/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id, _ := strconv.Atoi(r.PathValue("id"))
 		var det Detail
-		err := d.do(r.Context(), func() error {
+		_, err := d.do(r.Context(), func() error {
 			if err := d.checkNode(id); err != nil {
 				return err
 			}
@@ -134,12 +135,13 @@ func (d *Demo) Handler() http.Handler {
 			reply(w, nil, fmt.Errorf("bad request: %w", err))
 			return
 		}
-		var out any = struct{}{}
-		err := d.do(r.Context(), func() error {
-			v, err := fn(d, a)
-			if v != nil {
-				out = v
-			}
+		var out struct {
+			Seq uint64 `json:"seq"`
+			ID  uint64 `json:"id,omitempty"` // of a new client operation
+		}
+		var err error
+		out.Seq, err = d.do(r.Context(), func() (err error) {
+			out.ID, err = fn(d, a)
 			return err
 		})
 		reply(w, out, err)
@@ -159,44 +161,44 @@ type args struct {
 }
 
 // commands are the dashboard's controls. The guided tour uses the same ones.
-var commands = map[string]func(*Demo, args) (any, error){
-	"crash": func(d *Demo, a args) (any, error) {
+// Only "op" returns an ID.
+var commands = map[string]func(*Demo, args) (uint64, error){
+	"crash": func(d *Demo, a args) (uint64, error) {
 		if err := d.checkNode(a.Node); err != nil {
-			return nil, err
+			return 0, err
 		}
 		d.c.Crash(a.Node)
-		return nil, nil
+		return 0, nil
 	},
-	"restart": func(d *Demo, a args) (any, error) {
+	"restart": func(d *Demo, a args) (uint64, error) {
 		if err := d.checkNode(a.Node); err != nil {
-			return nil, err
+			return 0, err
 		}
 		d.c.Restart(a.Node)
-		return nil, nil
+		return 0, nil
 	},
-	"partition": func(d *Demo, a args) (any, error) { return nil, d.partition(a.Sides) },
-	"heal":      func(d *Demo, a args) (any, error) { d.heal(); return nil, nil },
-	"loss":      func(d *Demo, a args) (any, error) { return nil, d.setLoss(a.Value) },
-	"run":       func(d *Demo, a args) (any, error) { d.running = a.On; return nil, nil },
-	"step":      func(d *Demo, a args) (any, error) { d.step(); return nil, nil },
-	"speed": func(d *Demo, a args) (any, error) {
+	"partition": func(d *Demo, a args) (uint64, error) { return 0, d.partition(a.Sides) },
+	"heal":      func(d *Demo, a args) (uint64, error) { d.heal(); return 0, nil },
+	"loss":      func(d *Demo, a args) (uint64, error) { return 0, d.setLoss(a.Value) },
+	"run":       func(d *Demo, a args) (uint64, error) { d.running = a.On; return 0, nil },
+	"step":      func(d *Demo, a args) (uint64, error) { d.step(); return 0, nil },
+	"speed": func(d *Demo, a args) (uint64, error) {
 		if a.Value < MinSpeed || a.Value > MaxSpeed {
-			return nil, fmt.Errorf("speed must be between %v and %v", MinSpeed, MaxSpeed)
+			return 0, fmt.Errorf("speed must be between %v and %v", MinSpeed, MaxSpeed)
 		}
 		d.speed = a.Value
-		return nil, nil
+		return 0, nil
 	},
-	"autowrite": func(d *Demo, a args) (any, error) { d.autoWrite = a.On; return nil, nil },
-	"op": func(d *Demo, a args) (any, error) {
-		id, err := d.client.submit(kv.Op{Kind: a.Op.Kind, Key: a.Op.Key, Value: a.Op.Value}, a.Node)
-		return map[string]uint64{"id": id}, err
+	"autowrite": func(d *Demo, a args) (uint64, error) { d.autoWrite = a.On; return 0, nil },
+	"op": func(d *Demo, a args) (uint64, error) {
+		return d.client.submit(kv.Op{Kind: a.Op.Kind, Key: a.Op.Key, Value: a.Op.Value}, a.Node)
 	},
-	"reset": func(d *Demo, a args) (any, error) {
+	"reset": func(d *Demo, a args) (uint64, error) {
 		d.reset()
 		for s := range d.subs {
 			s.behind = true
 		}
-		return nil, nil
+		return 0, nil
 	},
 }
 
