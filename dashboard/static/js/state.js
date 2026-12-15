@@ -30,6 +30,7 @@ export function on(type, fn) {
   listeners[type].push(fn);
 }
 const emit = (type, arg) => listeners[type].forEach((fn) => fn(arg));
+export { emit as announce };
 
 let heardAt = 0; // wall-clock time of the last frame
 let shown = 0; // what now() last returned

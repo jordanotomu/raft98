@@ -25,11 +25,16 @@ export function initControls() {
   $("#heal").addEventListener("click", () => attempt(send("heal")));
 
   const radios = buildSides();
+  sync(radios);
+  on("connection", () => {
+    $("#tray-run").disabled = !state.connected;
+    if (!state.connected) setIcon($("#tray-run img"), "paused");
+  });
   let applied = "";
   on("frame", () => {
     text(run, state.running ? "Pause" : "Run");
     attr($("#tray-run"), "aria-label", state.running ? "Pause" : "Run");
-    setIcon($("#tray-run img"), state.running ? "running" : "paused");
+    setIcon($("#tray-run img"), state.running && state.connected ? "running" : "paused");
     text($("#clock"), seconds(state.t));
     text($("#speed-text"), state.running ? speedName(state.speed) : "Paused");
     if (document.activeElement !== speed || !speed.matches(":active")) {

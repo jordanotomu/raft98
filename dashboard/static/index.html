@@ -137,15 +137,16 @@
   <button type="button" id="start" aria-haspopup="menu" aria-expanded="false"><img data-icon="raft" alt=""><b>Start</b></button>
   <div id="tasks" role="group" aria-label="Windows"></div>
   <div id="tray">
-    <button type="button" id="tray-run" aria-label="Pause"><img data-icon="running" alt=""></button>
-    <span id="clock" title="Simulated time">0.000 s</span>
+    <button type="button" id="tray-run" aria-label="Pause" disabled><img data-icon="paused" alt=""></button>
+    <span id="clock" title="Simulated time">connecting</span>
   </div>
 </footer>
 
 <template id="node-window">
   <section class="window node">
     <div class="window-body">
-      <div class="node-top">
+      <div class="waiting"><img data-icon="hourglass" alt=""><span>Connecting to the demo</span></div>
+      <div class="node-top" hidden>
         <img class="node-face" data-icon="follower-32" alt="">
         <dl>
           <div data-help="term"><dt>Term</dt><dd data-f="term"></dd></div>
@@ -163,6 +164,7 @@
       <div class="strip" data-help="log" role="img"></div>
       <div class="field-row node-buttons">
         <button type="button" data-do="power">Crash</button>
+        <button type="button" data-do="log">Full log</button>
         <button type="button" data-do="properties">Properties</button>
       </div>
     </div>

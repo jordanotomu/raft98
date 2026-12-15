@@ -8,7 +8,7 @@ import { manage, retitle } from "./wm.js";
 import { attempt, message, whatsThis } from "./dialogs.js";
 import { openProperties } from "./properties.js";
 
-const COLUMNS = 11; // log entries shown; the same ones in every window
+const COLUMNS = 9; // log entries shown; the same ones in every window
 
 const FACE = { follower: "follower", candidate: "candidate", leader: "leader", down: "down" };
 export const ROLE = { follower: "Follower", candidate: "Candidate", leader: "Leader", down: "Stopped" };
@@ -18,6 +18,8 @@ const panels = [];
 export function createNodes(container, count) {
   for (let id = 1; id <= count; id++) panels.push(createNode(container, id));
   on("frame", render);
+  on("connection", render);
+  render();
 }
 
 function createNode(container, id) {
@@ -29,19 +31,20 @@ function createNode(container, id) {
   for (const e of el.querySelectorAll("[data-f]")) f[e.dataset.f] = e;
   const strip = $(".strip", el);
   const cells = Array.from({ length: COLUMNS }, () => {
-    const cell = h("span", null, h("i"), h("b"));
+    const cell = h("span", null, h("i"), h("b"), h("u"), h("u"));
     strip.append(cell);
     return cell;
   });
   const power = $("[data-do=power]", el);
   power.addEventListener("click", () => attempt(send(node(id).up ? "crash" : "restart", { node: id })));
+  $("[data-do=log]", el).addEventListener("click", () => openProperties(id, "Log"));
   $("[data-do=properties]", el).addEventListener("click", () => openProperties(id));
   manage(el, {
     title: `Node ${id}`, short: `Node ${id}`, icon: "follower",
     onHelp: whatsThis,
     onClose: () => confirmEnd(id),
   });
-  return { id, el, f, strip, cells, power, face: $(".node-face", el), top: $(".node-top", el), stop: $(".stop", el), bar: $(".bar > div", el), blocks: blocksIn($(".bar", el)) };
+  return { id, el, f, strip, cells, power, waiting: $(".waiting", el), buttons: el.querySelectorAll(".node-buttons button"), face: $(".node-face", el), top: $(".node-top", el), stop: $(".stop", el), bar: $(".bar > div", el), blocks: blocksIn($(".bar", el)) };
 }
 
 // How many 8-pixel blocks fit in a progress bar, kept up to date.
@@ -68,13 +71,24 @@ async function confirmEnd(id) {
 }
 
 function render() {
+  for (const p of panels) {
+    p.waiting.hidden = state.timing !== null;
+    p.buttons.forEach((b) => (b.disabled = !state.connected));
+    if (!state.timing) {
+      p.top.hidden = p.stop.hidden = true;
+      retitle(p.el.id, `Node ${p.id} - Connecting`, "hourglass");
+      text(p.f.status, "Waiting for the first update");
+    }
+  }
+  if (!state.timing) return;
   const end = Math.max(COLUMNS, ...state.nodes.map((n) => n.lastIndex));
   const first = end - COLUMNS + 1;
   for (const p of panels) renderNode(p, node(p.id), first);
 }
 
 function renderNode(p, n, first) {
-  retitle(p.el.id, `Node ${n.id} - ${ROLE[n.role]}`, FACE[n.role]);
+  retitle(p.el.id, `Node ${n.id} - ${state.connected ? ROLE[n.role] : "No connection"}`, FACE[n.role]);
+  p.el.classList.toggle("stale", !state.connected);
   attr(p.el, "data-role", n.role);
   p.top.hidden = !n.up;
   p.stop.hidden = n.up;
@@ -87,7 +101,7 @@ function renderNode(p, n, first) {
       `Disk: term ${n.term}, ${n.votedFor ? `vote ${n.votedFor}` : "no vote"}, log to ${n.lastIndex}`,
     ].join("\n"));
   }
-  text(p.f.status, sentence(n));
+  text(p.f.status, state.connected ? sentence(n) : `Was ${n.role} when last heard from`);
   text(p.f.side, state.split ? `Side ${"AB"[state.sides[n.id - 1]]}` : "");
   renderStrip(p, n, first);
 }
@@ -132,9 +146,11 @@ function renderStrip(p, n, first) {
     const index = first + k;
     let kind = "";
     let term = 0;
+    let entry;
     if (index <= n.snapIndex) kind = "folded";
     else if (index <= n.lastIndex && index >= n.first) {
-      term = n.terms[index - n.first];
+      entry = n.tail[index - n.first];
+      term = entry.t;
       kind = index <= n.commit || !n.up ? "committed" : "pending";
       // A stopped node does not remember what was committed; its disk only
       // holds entries. Anything the others have committed is still right.
@@ -142,7 +158,10 @@ function renderStrip(p, n, first) {
     }
     // Four-digit indexes need two columns each.
     text(cell.firstChild, index < 1000 || (index - first) % 2 === 0 ? index : "");
-    text(cell.lastChild, term || "");
+    text(cell.children[1], term || "");
+    text(cell.children[2], entry?.k ?? "");
+    text(cell.children[3], entry?.d ? "gone" : (entry?.v ?? ""));
+    attr(cell, "data-tip", entry ? describe(index, entry, kind) : "");
     const cls = `${kind} ${termClass(term)}`.trim();
     if (cell.className !== cls) cell.className = cls;
     if (kind === "pending") words.push(`entry ${index}, term ${term}, not committed`);
@@ -150,8 +169,13 @@ function renderStrip(p, n, first) {
   attr(p.strip, "aria-label", `Log through entry ${n.lastIndex}. ${n.snapIndex ? `Snapshot through ${n.snapIndex}. ` : ""}${words.join(". ") || "Nothing uncommitted"}`);
 }
 
+function describe(index, e, kind) {
+  const what = e.k === undefined ? "the empty entry a leader opens its term with" : e.d ? `delete ${e.k}` : `put ${e.k}=${e.v ?? ""}`;
+  return `Entry ${index}, written in term ${e.t}: ${what}. ${kind === "committed" ? "Committed." : "Not committed."}`;
+}
+
 function settled(index, term) {
-  return state.nodes.some((o) => o.up && index <= o.commit && (index <= o.snapIndex || o.terms[index - o.first] === term));
+  return state.nodes.some((o) => o.up && index <= o.commit && (index <= o.snapIndex || o.tail[index - o.first]?.t === term));
 }
 
 /** One line about the whole cluster. */

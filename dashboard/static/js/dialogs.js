@@ -62,7 +62,7 @@ export const HELP = {
   commit: "Committed: the last entry this node knows to be safe on a majority. Everything up to it has been applied to its data and cannot be undone.",
   last: "Last entry: the end of this node's log. Entries after the committed one may still be thrown away.",
   timer: "Election timer: fills while the node hears nothing from a leader. When it is full, the node stands for election. Each node draws a new random limit every time, so they rarely run out together. On the leader, it fills until the next check that a majority still answers.",
-  log: "Log: one cell per entry, numbered above, with the term it was written in. Solid cells are committed, outlined ones are not yet, checkered ones have been folded into a snapshot. All five windows show the same stretch, so a difference between nodes stands out.",
+  log: "Log: one cell per entry, numbered above, with the term it was written in and the key and value it sets. An entry with no key is the empty one each leader starts with. Solid cells are committed, outlined ones are not yet, checkered ones have been folded into a snapshot. All five windows show the same stretch, so a difference between nodes stands out.",
 };
 
 let tip = null;
@@ -89,7 +89,7 @@ export function hideTip() {
 export function initTips() {
   document.addEventListener("pointerover", (e) => {
     hideTip();
-    const el = e.target.closest?.("[data-help], [data-tip]");
+    const el = e.target.closest?.("[data-tip]:not([data-tip='']), [data-help]");
     if (!el || e.pointerType === "touch") return;
     timer = setTimeout(() => showTip(el, e.clientX, e.clientY), 700);
   });

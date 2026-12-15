@@ -45,9 +45,10 @@ export function arrange(force = false) {
   const ringH = H - Math.max(logH, ch) - GAP * 3;
   const mid = left + cluster / 2;
   const low = ringH - nh;
+  const side = Math.max(GAP, Math.min(low * 0.42, low - nh)); // never under the bottom pair
   place("node-1", mid - nw / 2, GAP, 0, 0, force);
-  place("node-2", left + cluster - nw, Math.min(low * 0.42, low), 0, 0, force);
-  place("node-5", left, Math.min(low * 0.42, low), 0, 0, force);
+  place("node-2", left + cluster - nw, side, 0, 0, force);
+  place("node-5", left, side, 0, 0, force);
   const inset = Math.max(0, (cluster - nw * 2) * 0.2);
   place("node-3", left + cluster - nw - inset, low + GAP, 0, 0, force);
   place("node-4", left + inset, low + GAP, 0, 0, force);

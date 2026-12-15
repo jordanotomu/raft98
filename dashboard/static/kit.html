@@ -49,41 +49,14 @@
   <section class="window"><div class="title-bar inactive"><h2 class="title-bar-text">Client requests</h2></div>
     <div class="window-body"><div class="list field-border" id="kit-ops" style="height:auto"></div></div>
   </section>
+  <section class="window wide"><div class="title-bar inactive"><h2 class="title-bar-text">Node windows</h2></div>
+    <div class="window-body"><div class="row" style="margin:0" id="kit-connection"></div></div>
+  </section>
   <div id="nodes"></div>
   <section class="window wide"><div class="title-bar inactive"><h2 class="title-bar-text">Icons</h2></div>
     <div class="window-body"><div class="icons-grid" id="kit-icons"></div></div>
   </section>
 </main>
 <div id="tasks" hidden></div>
-<template id="node-window">
-  <section class="window node">
-    <div class="window-body">
-      <div class="node-top">
-        <img class="node-face" data-icon="follower-32" alt="">
-        <dl>
-          <div data-help="term"><dt>Term</dt><dd data-f="term"></dd></div>
-          <div data-help="vote"><dt>Voted for</dt><dd data-f="vote"></dd></div>
-          <div data-help="commit"><dt>Committed</dt><dd data-f="commit"></dd></div>
-          <div data-help="last"><dt>Last entry</dt><dd data-f="last"></dd></div>
-        </dl>
-        <div class="timer" data-help="timer">
-          <span data-f="timer-name"></span>
-          <div class="bar"><div></div></div>
-          <span data-f="timer-text"></span>
-        </div>
-      </div>
-      <div class="stop" hidden></div>
-      <div class="strip" data-help="log" role="img"></div>
-      <div class="field-row node-buttons">
-        <button type="button" data-do="power">Crash</button>
-        <button type="button" data-do="properties">Properties</button>
-      </div>
-    </div>
-    <div class="status-bar">
-      <p class="status-bar-field" data-f="status"></p>
-      <p class="status-bar-field narrow" data-f="side"></p>
-    </div>
-  </section>
-</template>
 </body>
 </html>

@@ -43,10 +43,19 @@ type NodeView struct {
 	raft.Status
 	Up    bool  `json:"up"`
 	Votes []int `json:"votes,omitempty"`
-	// Terms[i] is the term of the log entry at index First+i. Only the tail
-	// of the log is sent.
-	First uint64   `json:"first"`
-	Terms []uint64 `json:"terms"`
+	// Tail[i] is the log entry at index First+i. Only the end of the log is
+	// sent.
+	First uint64 `json:"first"`
+	Tail  []Cell `json:"tail"`
+}
+
+// Cell is a log entry small enough to send many times a second. An entry with
+// no key is the empty one a leader opens its term with.
+type Cell struct {
+	Term   uint64 `json:"t"`
+	Key    string `json:"k,omitempty"`
+	Value  string `json:"v,omitempty"`
+	Delete bool   `json:"d,omitempty"`
 }
 
 // Wire is a message in flight. Node 0 is the client.
@@ -131,7 +140,7 @@ type KeyValue struct {
 }
 
 const (
-	tailTerms  = 24  // log entries per node in a frame
+	tailLen    = 12  // log entries per node in a frame
 	maxWire    = 400 // messages per frame
 	maxEvents  = 500 // event log lines kept for browsers that connect later
 	maxOps     = 40  // client operations kept

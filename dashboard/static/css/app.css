@@ -89,21 +89,34 @@ input[type="text"], select { text-indent: 1px; }
 .bar > div { height: 10px; width: 0; background: repeating-linear-gradient(90deg, var(--select) 0 6px, transparent 6px 8px); }
 .stop { height: 53px; background: var(--stop); color: var(--stop-ink); font: 700 11px/13px var(--font-stop); padding: 7px 8px 6px; white-space: pre; -webkit-font-smoothing: auto; overflow: hidden; }
 
-/* The log strip: the same eleven indexes in every window. */
-.strip { display: grid; grid-template-columns: repeat(11, 1fr); padding: 2px; background: var(--field);
+.waiting { height: 53px; display: flex; gap: 10px; align-items: center; padding-left: 8px; }
+.stale .node-top, .stale .stop, .stale .strip { opacity: 0.5; }
+
+/* The log strip: the same nine indexes in every window. Each cell is laid out
+   like the paper's figures: the term, then what the entry sets. */
+.strip { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); padding: 2px; background: var(--field);
   box-shadow: inset -1px -1px var(--highlight), inset 1px 1px var(--shadow), inset -2px -2px var(--face-light), inset 2px 2px var(--dark-shadow); }
 .strip > span { display: grid; justify-items: center; overflow: hidden; }
 .strip i { font-style: normal; height: 13px; line-height: 13px; overflow: visible; white-space: nowrap; }
-.strip b { width: 100%; height: var(--cell-h); line-height: var(--cell-h); text-align: center; border: 1px solid var(--field); }
-.strip .committed b { background: var(--c); color: var(--c-ink); }
-.strip .pending b { box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 3px var(--c); }
-.strip .folded b { background: repeating-conic-gradient(var(--shadow) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px; }
-.node-buttons button { min-width: 82px; }
+.strip b, .strip u { width: calc(100% - 1px); text-align: center; text-decoration: none; border: 0; overflow: hidden; white-space: nowrap; padding-left: 1px; }
+.strip b { height: var(--cell-h); line-height: var(--cell-h); }
+.strip u { height: 12px; line-height: 12px; }
+.strip u:last-child { height: 14px; }
+.strip .committed :not(i) { background: var(--c); color: var(--c-ink); }
+/* Not committed: an outline in the term's color, with the sides of one box
+   shared out over the three lines. */
+.strip .pending { --edge: inset 2px 0 var(--c), inset -2px 0 var(--c); }
+.strip .pending b { box-shadow: var(--edge), inset 0 2px var(--c); }
+.strip .pending u { box-shadow: var(--edge); }
+.strip .pending u:last-child { box-shadow: var(--edge), inset 0 -2px var(--c); }
+.strip .folded :not(i) { background: repeating-conic-gradient(var(--shadow) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px; }
+.node-buttons { gap: 6px; }
+.node-buttons button { min-width: 0; flex: 1; padding: 0 4px; margin: 0 !important; }
 
+.tight #shortcuts { display: none; } /* no room; the Start menu has them all */
 .tight .node { --node-w: 232px; }
 .tight .node-top { column-gap: 8px; }
 .tight .node-top dl { grid-template-columns: 5fr 6fr; gap: 3px 6px; }
-.tight .node-buttons button { min-width: 75px; padding: 0 8px; }
 
 /* ---- Try this ---- */
 #guide { display: flex; flex-direction: column; gap: var(--gap-3); }

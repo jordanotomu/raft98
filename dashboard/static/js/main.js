@@ -73,6 +73,7 @@ start.addEventListener("click", () => {
       ...state.nodes.map((n) => ({ text: `Node ${n.id}`, icon: n.role, run: go(`node-${n.id}`) })),
     ] },
     { text: "What is Raft", icon: "readme", run: go("w-readme") },
+    { text: "The Raft paper", icon: "link", run: () => window.open("https://raft.github.io/raft.pdf", "_blank", "noreferrer") },
     { text: "Put windows back", icon: "windows", disabled: phone, run: () => { arrange(true); invalidate(); } },
     null,
     { text: "Shut Down...", icon: "shutdown", run: shutDown },
@@ -109,10 +110,13 @@ on("frame", () => {
 
 // ---- Connection ----
 let lost = null;
+$("#desktop").inert = true; // until there is something to control
 on("connection", () => {
   lost?.remove();
   lost = null;
+  $("#desktop").inert = !state.connected;
   if (state.connected) return;
+  text($("#clock"), "offline");
   lost = h("div.modal", null, h("div.window", { role: "alert" },
     h("div.title-bar", null, h("h2.title-bar-text", null, "Not connected")),
     h("div.window-body", null, h("div.message", null, (() => { const i = h("img", { alt: "" }); i.dataset.icon = "warning-32"; return i; })(),

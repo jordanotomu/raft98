@@ -7,9 +7,13 @@ import { manage, open, close, place } from "./wm.js";
 
 const TABS = ["General", "Log", "Data", "Followers"];
 
-export function openProperties(id) {
+export function openProperties(id, tab = "General") {
   const winId = `properties-${id}`;
-  if (document.getElementById(winId)) return open(winId);
+  if (document.getElementById(winId)) {
+    open(winId);
+    document.getElementById(`${winId}-tab-${TABS.indexOf(tab)}`).click();
+    return;
+  }
   const panel = h("div.window", { role: "tabpanel", id: `${winId}-panel`, tabIndex: 0 });
   let current = 0;
   const tabs = TABS.map((name, i) =>
@@ -50,7 +54,7 @@ export function openProperties(id) {
     const box = panel.querySelector(".list");
     if (box) box.scrollTop = scroll;
   }
-  select(0);
+  select(TABS.indexOf(tab));
   let seen = "";
   const poll = async () => {
     if (!el.isConnected) return;

@@ -11,7 +11,7 @@ const majority = () => Math.floor(state.nodes.length / 2) + 1;
 const others = (id) => state.nodes.filter((n) => n.id !== id);
 const write = (value, to = 0) => send("op", { node: to, op: { kind: "put", key: "color", value } });
 const op = (id) => state.ops.find((o) => o.id === id);
-const termAt = (n, index) => (index >= n.first ? n.terms[index - n.first] : undefined);
+const termAt = (n, index) => (index >= n.first ? n.tail[index - n.first]?.t : undefined);
 const ms = (from) => Math.round(state.t - from);
 
 // A step: what to read, the button that acts, what to watch for while it

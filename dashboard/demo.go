@@ -392,14 +392,22 @@ func (d *Demo) diffLogs(views []NodeView) {
 }
 
 func command(e raft.Entry) string {
-	if e.Data == nil {
+	op, ok := decode(e)
+	if !ok {
 		return "(empty)"
 	}
-	var op kv.Op
-	if err := json.Unmarshal(e.Data, &op); err != nil {
-		return "?"
-	}
 	return describe(op)
+}
+
+// decode returns the command in an entry, or false for an empty entry.
+func decode(e raft.Entry) (op kv.Op, ok bool) {
+	if e.Data == nil {
+		return op, false
+	}
+	if err := json.Unmarshal(e.Data, &op); err != nil {
+		panic(err) // the state machine would have refused it already
+	}
+	return op, true
 }
 
 func nodeList(ids []int) string {
@@ -447,10 +455,14 @@ func (d *Demo) view(n *sim.Node) NodeView {
 			v.LastIndex, v.LastTerm = all[len(all)-1].Index, all[len(all)-1].Term
 		}
 	}
-	all = all[max(0, len(all)-tailTerms):]
-	v.First, v.Terms = v.LastIndex+1-uint64(len(all)), make([]uint64, 0, len(all))
+	all = all[max(0, len(all)-tailLen):]
+	v.First, v.Tail = v.LastIndex+1-uint64(len(all)), make([]Cell, 0, len(all))
 	for _, e := range all {
-		v.Terms = append(v.Terms, e.Term)
+		c := Cell{Term: e.Term}
+		if op, ok := decode(e); ok {
+			c.Key, c.Value, c.Delete = op.Key, op.Value, op.Kind == kv.OpDelete
+		}
+		v.Tail = append(v.Tail, c)
 	}
 	return v
 }
