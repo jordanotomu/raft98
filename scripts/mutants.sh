@@ -8,9 +8,9 @@
 #   unit        go test ./raft ./kv            (targeted, hand-written cases)
 #   randomized  go test ./sim -seeds N         (fault injection + checkers)
 #
-# usage: scripts/mutants.sh [seeds]   (default 500)
+# usage: scripts/mutants.sh [seeds]   (default 2000)
 set -euo pipefail
-SEEDS=${1:-500}
+SEEDS=${1:-2000}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

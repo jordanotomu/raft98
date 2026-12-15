@@ -156,18 +156,18 @@ func report(ctx context.Context, srv *kv.Server) {
 		case <-t.C:
 			st := srv.Status()
 			if st.Role != last.Role || st.Term != last.Term || st.Leader != last.Leader {
-				fmt.Printf("node %d: %s in term %d, leader %s\n", st.ID, st.RoleName, st.Term, leaderName(st.Leader))
+				switch {
+				case st.Role == raft.Leader:
+					fmt.Printf("node %d: leads term %d\n", st.ID, st.Term)
+				case st.Leader == raft.None:
+					fmt.Printf("node %d: %s in term %d, knows no leader\n", st.ID, st.RoleName, st.Term)
+				default:
+					fmt.Printf("node %d: follows node %d in term %d\n", st.ID, st.Leader, st.Term)
+				}
 			}
 			last = st
 		}
 	}
-}
-
-func leaderName(id int) string {
-	if id == raft.None {
-		return "unknown"
-	}
-	return fmt.Sprintf("node %d", id)
 }
 
 // serve runs an HTTP server until ctx ends.
