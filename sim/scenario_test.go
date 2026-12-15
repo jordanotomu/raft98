@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,11 +47,19 @@ func TestRandomizedFaults(t *testing.T) {
 	var mu sync.Mutex
 	var total Report
 	var unknown int
+	// The testing package applies -failfast before parallel subtests start,
+	// so it has no effect on these. A broken build can take minutes to fail
+	// every seed (see scripts/mutants.sh); one is enough.
+	failFast := flag.Lookup("test.failfast").Value.String() == "true"
+	var failed atomic.Bool
 	start := time.Now()
 	t.Run("seeds", func(t *testing.T) {
 		for _, seed := range seeds {
 			t.Run(fmt.Sprintf("seed=%d", seed), func(t *testing.T) {
 				t.Parallel()
+				if failFast && failed.Load() {
+					t.Skip("another seed has failed")
+				}
 				rep := Run(Scenario{Seed: seed, ChaosMs: *flagChaosMs, LinCheck: true})
 				mu.Lock()
 				total.Ops += rep.Ops
@@ -67,6 +76,7 @@ func TestRandomizedFaults(t *testing.T) {
 				}
 				mu.Unlock()
 				if !rep.OK {
+					failed.Store(true)
 					t.Fatalf("seed %d FAILED (%s)\n%s\n\nlast events:\n%s\n\nreplay: go test ./sim -run TestRandomizedFaults -seed %d -v",
 						seed, rep.Params, rep.Failure, strings.Join(tail(rep.Trace, 40), "\n"), seed)
 				}

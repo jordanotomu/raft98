@@ -1,5 +1,8 @@
 # Architecture
 
+What the parts are, why they are that way, and what was given up. For results see
+[How it is tested](TESTING.md).
+
 ```
 raft        the consensus algorithm, as a state machine with no clock, network or goroutines
 kv          a key-value store replicated by raft; Server runs it in real time, Client talks to it
@@ -80,33 +83,6 @@ from growing with entries that will be thrown away.
 Not included: PreVote. A node returning from a partition has a higher term and
 forces an election, even though nothing was wrong. You can watch it happen in
 "Cut the leader off".
-
-## How it is tested
-
-- **Unit tests** pin single rules from the paper, such as "never commit an entry
-  from an earlier term by counting copies" (section 5.4.2).
-- **Fault injection** (`sim.Run`) runs 3 or 5 nodes through crashes, restarts,
-  partitions, pauses, lost, duplicated and reordered messages, crashes just
-  after sending a vote or an acknowledgement, and clocks of different speeds.
-  After every event a checker looks for violations of the properties in the
-  paper's Figure 3. Then everything is repaired, and every client operation
-  has to finish and all replicas have to match.
-- **Linearizability.** The clients' history of each run has to be explainable
-  by some order of operations on a single store. `lincheck` searches for one.
-  It is itself tested against brute force on random histories.
-- **Mutation testing** (`scripts/mutants.sh`) puts 11 known mistakes into the
-  code, one at a time, and checks that the tests fail.
-
-Mutation testing changed the simulator. At first fault injection alone missed
-three of the mistakes, among them a leader that answers reads without checking
-that it still leads. An old leader always stepped down at about the time a new
-one could exist, so there was no moment to read stale data. Clocks of
-different speeds, overlapping elections and more patient clients opened those
-moments up.
-
-The simulator keeps disks in memory, so it does not exercise the file format.
-`TestFileStorageMatchesModelAcrossCrashes` covers that separately, with random
-writes and crashes checked against the in-memory storage.
 
 ## The dashboard
 

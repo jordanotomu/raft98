@@ -32,7 +32,7 @@ MUTANTS=(
 
 verdict() { # dir pkgs... -> prints caught/missed and first interesting line
   local out="$WORK/out.txt"
-  if (cd "$WORK/repo" && go test -count=1 "$@" >"$out" 2>&1); then
+  if (cd "$WORK/repo" && go test -count=1 -failfast "$@" >"$out" 2>&1); then
     echo "missed"
   else
     echo "CAUGHT"
