@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>raft98 kit</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/98css/98.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  html, body { height: auto; overflow: auto; }
+  body { display: block; padding: 8px; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 8px; align-items: start; max-width: 1420px; margin: auto; }
+  main > .window { position: static; }
+  main > .wide { grid-column: 1 / -1; }
+  #nodes { display: flex; flex-wrap: wrap; gap: 8px; grid-column: 1 / -1; }
+  #nodes > .window { position: static; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .icons-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px 4px; }
+  .icons-grid figure { margin: 0; display: grid; justify-items: center; gap: 3px; align-content: end; }
+  .sample { display: grid; grid-template-columns: 70px 1fr; gap: 6px; align-items: center; margin-bottom: 6px; }
+  .menu, .tip { position: static; width: max-content; }
+  .swatches { display: grid; grid-template-columns: repeat(8, 1fr); text-align: center; font-weight: 700; }
+  .swatches span { background: var(--c); color: var(--c-ink); padding: 4px 0; }
+</style>
+<script type="module" src="js/kit.js"></script>
+</head>
+<body>
+<h1 class="unseen">raft98 kit: every component in every state</h1>
+<main>
+  <section class="window"><div class="title-bar"><h2 class="title-bar-text">Active window</h2><div class="title-bar-controls"><button aria-label="Minimize"></button><button aria-label="Maximize"></button><button aria-label="Close"></button></div></div>
+    <div class="window-body">
+      <div class="row"><button>Button</button><button class="default">Default</button><button disabled>Disabled</button></div>
+      <div class="row"><button class="pressed">Pressed</button><button id="focused">Focused</button></div>
+      <div class="row"><span><input type="checkbox" id="k1" checked><label for="k1">On</label></span><span><input type="checkbox" id="k2"><label for="k2">Off</label></span><span><input type="checkbox" id="k3" disabled checked><label for="k3">Disabled</label></span></div>
+      <div class="row"><span><input type="radio" name="kr" id="k4" checked><label for="k4">Chosen</label></span><span><input type="radio" name="kr" id="k5"><label for="k5">Not</label></span><span><input type="radio" id="k6" disabled><label for="k6">Disabled</label></span></div>
+      <div class="row"><input type="text" value="Text" aria-label="Text" style="width:90px"><input type="text" value="Disabled" aria-label="Disabled text" disabled style="width:90px"><select aria-label="Choice"><option>Choice</option></select></div>
+      <input type="range" aria-label="Slider" value="40">
+    </div>
+    <div class="status-bar"><p class="status-bar-field">Status</p><p class="status-bar-field narrow">Side A</p></div>
+  </section>
+  <section class="window"><div class="title-bar inactive"><h2 class="title-bar-text">Inactive window</h2><div class="title-bar-controls"><button aria-label="Help"></button><button aria-label="Maximize" disabled></button><button aria-label="Close"></button></div></div>
+    <div class="window-body" id="kit-states"></div>
+  </section>
+  <section class="window"><div class="title-bar inactive"><h2 class="title-bar-text">Terms, menus and tips</h2></div>
+    <div class="window-body" id="kit-terms"></div>
+  </section>
+  <section class="window"><div class="title-bar inactive"><h2 class="title-bar-text">Client requests</h2></div>
+    <div class="window-body"><div class="list field-border" id="kit-ops" style="height:auto"></div></div>
+  </section>
+  <div id="nodes"></div>
+  <section class="window wide"><div class="title-bar inactive"><h2 class="title-bar-text">Icons</h2></div>
+    <div class="window-body"><div class="icons-grid" id="kit-icons"></div></div>
+  </section>
+</main>
+<div id="tasks" hidden></div>
+<template id="node-window">
+  <section class="window node">
+    <div class="window-body">
+      <div class="node-top">
+        <img class="node-face" data-icon="follower-32" alt="">
+        <dl>
+          <div data-help="term"><dt>Term</dt><dd data-f="term"></dd></div>
+          <div data-help="vote"><dt>Voted for</dt><dd data-f="vote"></dd></div>
+          <div data-help="commit"><dt>Committed</dt><dd data-f="commit"></dd></div>
+          <div data-help="last"><dt>Last entry</dt><dd data-f="last"></dd></div>
+        </dl>
+        <div class="timer" data-help="timer">
+          <span data-f="timer-name"></span>
+          <div class="bar"><div></div></div>
+          <span data-f="timer-text"></span>
+        </div>
+      </div>
+      <div class="stop" hidden></div>
+      <div class="strip" data-help="log" role="img"></div>
+      <div class="field-row node-buttons">
+        <button type="button" data-do="power">Crash</button>
+        <button type="button" data-do="properties">Properties</button>
+      </div>
+    </div>
+    <div class="status-bar">
+      <p class="status-bar-field" data-f="status"></p>
+      <p class="status-bar-field narrow" data-f="side"></p>
+    </div>
+  </section>
+</template>
+</body>
+</html>

@@ -1,0 +1,271 @@
+/* Layout and the controls 98.css does not have. Values come from tokens.css. */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  background: var(--desktop);
+  color: var(--ink);
+  font: var(--text)/var(--line) var(--font);
+  -webkit-font-smoothing: none;
+  display: flex;
+  flex-direction: column;
+  cursor: default;
+  user-select: none;
+}
+button, input, select, table, label, legend { font-family: var(--font); font-size: var(--text); }
+.icon { image-rendering: pixelated; display: block; flex: none; }
+[hidden] { display: none !important; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.grow { flex: 1; }
+.push { margin-left: auto !important; }
+.noscript { position: fixed; inset: auto 0 40px; text-align: center; background: var(--tip); padding: var(--gap-3); }
+
+/* Focus. The dotted rectangle of the period, and never removed. */
+:focus-visible { outline: 1px dotted var(--ink); outline-offset: -3px; }
+button:focus:not(:focus-visible) { outline: none; }
+.field-border:focus-visible { outline: 1px dotted var(--ink); outline-offset: -4px; }
+input[type="text"]:focus-visible { outline: none; } /* the caret shows it */
+input[type="range"]:focus-visible { outline: 1px dotted var(--ink); outline-offset: 1px; }
+input[type="checkbox"]:focus + label, input[type="radio"]:focus + label { outline: none; }
+input[type="checkbox"]:focus-visible + label, input[type="radio"]:focus-visible + label { outline: 1px dotted var(--ink); }
+
+/* ---- Desktop ---- */
+#desktop { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+#wires, #packets { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#packets { z-index: 100000; }
+#shortcuts { position: absolute; left: 4px; top: 6px; width: 72px; display: grid; gap: 10px; }
+#shortcuts > * {
+  all: unset; display: grid; justify-items: center; gap: 4px; padding: 2px 0; text-align: center;
+  color: var(--highlight); font: inherit; -webkit-font-smoothing: none;
+}
+#shortcuts span { padding: 1px 3px; }
+#shortcuts > :focus span { background: var(--select); outline: 1px dotted var(--caption-ink); }
+
+/* ---- Windows ---- */
+.window { position: absolute; display: flex; flex-direction: column; font: var(--text)/var(--line) var(--font); color: var(--ink); }
+.window:focus { outline: none; }
+.window > .window-body { margin: var(--gap-3) var(--pad) var(--pad); flex: 1; min-height: 0; }
+.window > .status-bar { flex: none; }
+.title-bar { height: var(--caption-h); padding: 2px 2px 2px 2px; flex: none; background: linear-gradient(90deg, var(--caption-from), var(--caption-to)); touch-action: none; }
+.title-bar.inactive, body:has(> .modal) #desktop .title-bar { background: linear-gradient(90deg, var(--caption-off-from), var(--caption-off-to)); }
+.title-bar .system { all: unset; flex: none; width: 16px; height: 16px; margin-right: 3px; }
+.title-bar .system:focus-visible { outline: 1px dotted var(--caption-ink); }
+.title-bar-text { flex: 1; min-width: 0; margin: 0; font-size: var(--text); line-height: var(--line); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--caption-ink); }
+.title-bar-controls button { min-width: 16px; width: 16px; min-height: 14px; height: 14px; }
+.title-bar-controls button:focus-visible { outline: 1px dotted var(--ink); outline-offset: -4px; }
+.title-bar-controls button[aria-label="Close"] { margin-left: 2px; }
+.window.maximized { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }
+.status-bar-field { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 2px 4px !important; }
+.status-bar-field.narrow { flex: none; min-width: 44px; }
+.status-bar-field.narrow:empty { display: none; }
+.grip-field { flex: none; width: 15px; padding: 0; box-shadow: none; position: relative; }
+.grip { position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; cursor: nwse-resize; touch-action: none;
+  background: repeating-linear-gradient(135deg, transparent 0 1px, var(--highlight) 1px 2px, var(--shadow) 2px 4px);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+button { white-space: nowrap; }
+button:disabled { color: transparent; text-shadow: 0 0 var(--shadow), 1px 1px 0 var(--highlight); }
+.field-border { background: var(--field); }
+.list { overflow: auto; padding: 2px; }
+fieldset { padding: 6px 8px 8px; min-width: 0; }
+fieldset + fieldset { margin-top: 6px; }
+legend { padding: 0 3px; margin-left: 5px; }
+select { padding-right: 18px; }
+input[type="text"] { user-select: text; }
+/* Some letters of the bitmap font start a pixel left of their box. */
+input[type="text"], select { text-indent: 1px; }
+#taskbar button > span, .op b, .status-bar-field { padding-left: 1px; }
+
+/* ---- Node windows ---- */
+.node { width: var(--node-w); }
+.node > .window-body { margin: var(--pad); display: grid; gap: var(--pad); align-content: start; }
+.node-top { display: grid; grid-template-columns: 32px 1fr; column-gap: 10px; row-gap: 5px; height: 53px; }
+.node-top dl { margin: 2px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
+.node-top dl div { display: flex; justify-content: space-between; }
+.node-top dt { margin: 0; }
+.node-top dd { margin: 0; font-weight: 700; }
+.timer { grid-column: 1 / -1; display: grid; grid-template-columns: 74px 1fr 78px; align-items: center; }
+.timer > span:last-child { text-align: right; }
+.bar { height: 14px; padding: 2px; box-shadow: inset -1px -1px var(--highlight), inset 1px 1px var(--shadow); overflow: hidden; }
+.bar > div { height: 10px; width: 0; background: repeating-linear-gradient(90deg, var(--select) 0 6px, transparent 6px 8px); }
+.stop { height: 53px; background: var(--stop); color: var(--stop-ink); font: 700 11px/13px var(--font-stop); padding: 7px 8px 6px; white-space: pre; -webkit-font-smoothing: auto; overflow: hidden; }
+
+/* The log strip: the same eleven indexes in every window. */
+.strip { display: grid; grid-template-columns: repeat(11, 1fr); padding: 2px; background: var(--field);
+  box-shadow: inset -1px -1px var(--highlight), inset 1px 1px var(--shadow), inset -2px -2px var(--face-light), inset 2px 2px var(--dark-shadow); }
+.strip > span { display: grid; justify-items: center; overflow: hidden; }
+.strip i { font-style: normal; height: 13px; line-height: 13px; overflow: visible; white-space: nowrap; }
+.strip b { width: 100%; height: var(--cell-h); line-height: var(--cell-h); text-align: center; border: 1px solid var(--field); }
+.strip .committed b { background: var(--c); color: var(--c-ink); }
+.strip .pending b { box-shadow: inset 0 0 0 1px var(--ink), inset 0 0 0 3px var(--c); }
+.strip .folded b { background: repeating-conic-gradient(var(--shadow) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px; }
+.node-buttons button { min-width: 82px; }
+
+.tight .node { --node-w: 232px; }
+.tight .node-top { column-gap: 8px; }
+.tight .node-top dl { grid-template-columns: 5fr 6fr; gap: 3px 6px; }
+.tight .node-buttons button { min-width: 75px; padding: 0 8px; }
+
+/* ---- Try this ---- */
+#guide { display: flex; flex-direction: column; gap: var(--gap-3); }
+.guide-list { margin: 0; padding: 2px; list-style: none; flex: 1; overflow: auto; }
+.guide-list button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 32px 1fr; gap: 2px 8px; padding: 7px 6px; width: 100%; }
+.guide-list button img { grid-row: 1 / 3; }
+.guide-list button b { align-self: end; }
+.guide-list li:hover button b { text-decoration: underline; }
+.guide-list button:focus-visible { background: var(--select); color: var(--select-ink); outline: 1px dotted var(--highlight); outline-offset: -1px; }
+.guide-page { flex: 1; min-height: 0; overflow: auto; padding: 8px; display: grid; gap: 8px; align-content: start; }
+.guide-page p { margin: 0; }
+.guide-page h3 { margin: 0; font: 700 var(--text)/var(--line) var(--font); }
+.guide-page .result { display: grid; grid-template-columns: 16px 1fr; gap: 6px; align-items: start; }
+.guide-buttons { display: flex; gap: 6px; align-items: center; }
+.guide-buttons .grow { color: var(--ink); }
+.guide-intro { margin: 0; }
+
+/* ---- Client ---- */
+#client { display: flex; flex-direction: column; gap: var(--gap-3); }
+.client-fields { display: grid; grid-template-columns: auto 1fr auto 1.15fr auto; gap: 6px; align-items: center; }
+.client-fields > * { min-width: 0; width: 100%; }
+.client-fields button { grid-column: 5; grid-row: 1 / 3; align-self: start; width: 64px; min-width: 64px; }
+#ops { flex: 1; min-height: 0; }
+.op { display: grid; grid-template-columns: 16px 1fr auto; gap: 0 5px; padding: 2px 3px; user-select: text; }
+.op b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+.op span { white-space: nowrap; align-self: center; }
+.op p { grid-column: 2 / 4; margin: 0; }
+.empty { margin: 0; padding: 6px; }
+
+/* ---- Messages ---- */
+#legend { display: grid; gap: 1px; align-content: start; margin: 6px; }
+.key { display: grid; grid-template-columns: 19px 40px 1fr; align-items: center; min-height: 18px; }
+.key input + label { grid-column: 1; height: 13px; }
+.key .icons { display: flex; gap: 1px; }
+.key label.name { margin: 0; }
+
+/* ---- Time and network ---- */
+#w-controls .field-row { gap: 6px; margin-top: 0; }
+#w-controls .field-row > * { margin-left: 0; }
+#w-controls .window-body button { min-width: 64px; padding: 0 8px; }
+#w-controls .field-row + .field-row { margin-top: 6px; }
+#w-controls select { flex: 1; }
+#speed-text, #net-text { text-align: right; white-space: nowrap; }
+.speed { margin-top: 5px !important; }
+.speed input { flex: 1; min-width: 0; height: 24px; margin: 0; }
+.sides { width: 100%; background: none; margin-bottom: 7px; table-layout: fixed; }
+.sides th, .sides td { background: none !important; box-shadow: none !important; padding: 0 !important; height: 17px !important; text-align: center; font-weight: 400; position: static !important; }
+.sides tbody th { text-align: left; }
+.sides col:first-child { width: 42px; }
+.sides input + label { margin-left: 14px; width: 4px; height: 13px; }
+
+/* ---- Event log ---- */
+#w-log .window-body { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; margin-bottom: 4px; }
+.log-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 11px; }
+.log-filter > span { display: inline-flex; align-items: center; }
+.log-filter .push { display: inline-flex; gap: 5px; align-items: center; }
+.log-filter input[type="text"] { width: 96px; }
+#events { flex: 1; min-height: 0; padding: 2px; }
+.events { width: 100%; table-layout: auto; }
+.events th { z-index: 1; top: -2px; }
+.events th:first-child, .events td:first-child { width: 68px; text-align: right; }
+.events td { height: var(--row); padding: 0 6px; user-select: text; }
+.events td + td { width: 100%; }
+.events td .icon { float: left; margin-right: 5px; }
+.events td span { line-height: 16px; }
+.events tr.hit td { background: var(--select); color: var(--select-ink); }
+
+/* ---- What is Raft ---- */
+.readme { overflow: auto; padding: 8px 10px; user-select: text; }
+.readme p { margin: 0 0 9px; }
+
+/* ---- Taskbar and menus ---- */
+#taskbar { flex: none; height: var(--taskbar-h); background: var(--face); box-shadow: inset 0 1px var(--face-light), inset 0 2px var(--highlight); padding: 4px 2px 2px; display: flex; gap: 3px; position: relative; z-index: 10; }
+#taskbar button { min-width: 0; min-height: 0; height: 22px; padding: 0 5px; display: flex; align-items: center; gap: 3px; }
+#taskbar button > b, #taskbar button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tasks { flex: 1; display: flex; gap: 3px; min-width: 0; padding-left: 4px; border-left: 2px groove var(--highlight); margin-left: 2px; }
+#tasks button { flex: 0 1 150px; text-align: left; min-width: 24px; }
+.pressed, #start[aria-expanded="true"] { box-shadow: inset -1px -1px var(--highlight), inset 1px 1px var(--dark-shadow), inset -2px -2px var(--face-light), inset 2px 2px var(--shadow) !important; }
+#tasks .pressed { background: repeating-conic-gradient(var(--highlight) 0 25%, var(--face) 0 50%) 0 0 / 2px 2px; font-weight: 700; }
+#tray { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 3px; box-shadow: inset -1px -1px var(--highlight), inset 1px 1px var(--shadow); }
+#tray button { all: unset; width: 18px; height: 18px; display: grid; place-items: center; }
+#tray button:focus-visible { outline: 1px dotted var(--ink); }
+#clock { min-width: 58px; text-align: right; }
+
+.menu { position: fixed; z-index: 200000; background: var(--face); padding: 3px; margin: 0; list-style: none; min-width: 120px;
+  box-shadow: inset -1px -1px var(--dark-shadow), inset 1px 1px var(--face-light), inset -2px -2px var(--shadow), inset 2px 2px var(--highlight); }
+.menu button { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 16px 1fr 10px; gap: 8px; align-items: center; padding: 2px 6px 2px 6px; min-height: 19px; white-space: nowrap; font: inherit; }
+.menu.large button { min-height: 28px; }
+.menu button:hover, .menu button:focus, .menu button[aria-expanded="true"] { background: var(--select); color: var(--select-ink); outline: none; }
+.menu button:disabled { color: var(--shadow); text-shadow: 1px 1px 0 var(--highlight); background: none; }
+.menu [role="separator"] { height: 2px; margin: 3px 2px; box-shadow: inset 0 1px var(--shadow), inset 0 -1px var(--highlight); }
+.menu .more { width: 0; height: 0; border: 4px solid transparent; border-left-color: currentColor; border-right: 0; justify-self: end; }
+.menu.start { padding-left: 24px; }
+.menu.start::before { content: "raft98"; position: absolute; left: 3px; top: 3px; bottom: 3px; width: 21px; writing-mode: vertical-rl; transform: rotate(180deg); background: linear-gradient(0deg, var(--caption-to), var(--caption-from)); color: var(--caption-ink); font-size: 22px; font-weight: 700; line-height: 21px; padding: 6px 0; }
+
+/* ---- Dialogs and tips ---- */
+.modal { position: fixed; inset: 0; z-index: 150000; display: grid; place-items: center; }
+.modal .window, .window.floating { position: relative; }
+.modal .window { min-width: 260px; max-width: min(400px, calc(100% - 16px)); }
+.message { display: grid; grid-template-columns: 32px 1fr; gap: 14px; align-items: center; padding: 4px 6px 12px; }
+.message p { margin: 0 0 6px; }
+.message p:last-child { margin: 0; }
+.dialog-buttons { display: flex; justify-content: center; gap: 6px; }
+.dialog-buttons.right { justify-content: flex-end; }
+.message .choices { display: grid; gap: 8px; }
+.tip { position: fixed; z-index: 250000; background: var(--tip); border: 1px solid var(--ink); padding: 3px 5px; max-width: 250px; box-shadow: 2px 2px 0 rgb(0 0 0 / 35%); pointer-events: none; }
+.asking, .asking * { cursor: help !important; }
+
+/* ---- Node properties ---- */
+.properties { width: 340px; }
+.properties .window-body { margin: var(--gap-3) var(--pad); }
+.properties menu[role="tablist"] button { all: unset; display: block; padding: 5px 8px 3px; }
+.properties menu[role="tablist"] button:focus-visible { outline: 1px dotted var(--ink); outline-offset: -3px; }
+/* 98.css marks the selected tab with aria-selected on the li; here the button
+   is the tab, so the same look hangs on a class. */
+.properties menu[role="tablist"] li.on { background: var(--face); margin: -2px 0 0 -3px; padding-bottom: 2px; position: relative; z-index: 8; }
+.properties menu[role="tablist"] li.on:first-child { margin-left: -3px; }
+.properties [role="tabpanel"] { position: relative; height: 222px; padding: 12px; }
+.properties [role="tabpanel"] > .list { height: 100%; }
+.properties table { width: 100%; }
+.properties td, .properties th { user-select: text; }
+.properties .num { text-align: right; }
+.properties .swatch { display: inline-block; min-width: 20px; padding: 0 3px; text-align: center; font-weight: 700; background: var(--c); color: var(--c-ink); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+.facts dt, .facts dd { margin: 0; }
+
+/* ---- Phones: one column, scrolling, at a whole number of device pixels ---- */
+.phone #desktop { overflow-y: auto; zoom: var(--phone-zoom); display: flex; flex-direction: column; gap: 6px; padding: 4px; }
+.phone #taskbar { zoom: var(--phone-zoom); }
+.phone #nodes { display: contents; }
+.phone #wires, .phone #packets, .phone #shortcuts, .phone #tasks, .phone .grip { display: none; }
+.phone #tray { margin-left: auto; }
+.phone #tray button { width: 24px; height: 22px; }
+.phone #desktop > .window, .phone #nodes > .window { position: static; width: auto !important; height: auto !important; flex: none; }
+.phone #w-map { order: 1; }
+.phone #w-controls { order: 2; }
+.phone #w-guide { order: 3; }
+.phone #nodes > .window { order: 4; }
+.phone #w-client { order: 5; }
+.phone #w-legend { order: 6; }
+.phone #w-log { order: 7; }
+.phone #w-readme { order: 8; }
+.phone .map { height: 232px; padding: 2px; }
+.phone #map { width: 100%; height: 100%; display: block; }
+.phone #events { height: 220px; flex: none; }
+.phone .events td + td { white-space: normal; }
+.phone .events td { vertical-align: top; }
+.phone .events td .icon { float: none; display: none; }
+.phone #ops { height: 120px; flex: none; }
+.phone .guide-page, .phone .guide-list { min-height: 150px; }
+.phone .title-bar-controls button:not([aria-label="Help"]), .phone .system { pointer-events: none; }
+.phone .title-bar-controls button:not([aria-label="Help"]) { display: none; }
+.phone .modal, .phone .menu, .phone .tip { zoom: var(--phone-zoom); }
+.phone .log-filter .push { margin-left: 0 !important; }
+body:not(.phone) [data-phone-only] { display: none; }
+
+/* Term colors, assigned by js/terms.js. */
+.t1 { --c: var(--term-1); --c-ink: var(--term-1-ink); }
+.t2 { --c: var(--term-2); --c-ink: var(--term-2-ink); }
+.t3 { --c: var(--term-3); --c-ink: var(--term-3-ink); }
+.t4 { --c: var(--term-4); --c-ink: var(--term-4-ink); }
+.t5 { --c: var(--term-5); --c-ink: var(--term-5-ink); }
+.t6 { --c: var(--term-6); --c-ink: var(--term-6-ink); }
+.t7 { --c: var(--term-7); --c-ink: var(--term-7-ink); }
+.t8 { --c: var(--term-8); --c-ink: var(--term-8-ink); }

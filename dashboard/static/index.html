@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>raft98</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A Raft cluster in slow motion: five nodes, every message, and controls to break things.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/98css/98.css">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<h1 class="unseen">raft98: a Raft cluster in slow motion</h1>
+<p class="unseen" id="announce" role="status"></p>
+
+<main id="desktop">
+  <canvas id="wires" aria-hidden="true"></canvas>
+
+  <nav id="shortcuts" aria-label="Desktop">
+    <button type="button" data-open="w-readme"><img data-icon="readme-32" alt=""><span>What is Raft</span></button>
+    <button type="button" data-open="w-guide"><img data-icon="guide-32" alt=""><span>Try this</span></button>
+    <button type="button" data-open="w-client"><img data-icon="mail-32" alt=""><span>Client</span></button>
+    <button type="button" data-open="w-log"><img data-icon="log-32" alt=""><span>Event log</span></button>
+    <a href="https://raft.github.io/raft.pdf" target="_blank" rel="noreferrer"><img data-icon="link-32" alt=""><span>The Raft paper</span></a>
+  </nav>
+
+  <section class="window" id="w-map" data-icon="raft" data-title="Cluster" data-phone-only>
+    <div class="window-body">
+      <div class="map field-border"><canvas id="map" role="img" aria-label="Map of the cluster"></canvas></div>
+    </div>
+    <div class="status-bar"><p class="status-bar-field" id="map-status">Connecting</p></div>
+  </section>
+
+  <div id="nodes"></div>
+
+  <section class="window" id="w-guide" data-icon="guide" data-title="Try this">
+    <div class="window-body" id="guide"></div>
+  </section>
+
+  <section class="window" id="w-client" data-icon="mail" data-title="Client">
+    <form class="window-body" id="client">
+      <div class="client-fields">
+        <label for="op-kind">Do</label>
+        <select id="op-kind">
+          <option value="put">put</option>
+          <option value="get">get</option>
+          <option value="delete">delete</option>
+        </select>
+        <label for="op-key">Key</label>
+        <input id="op-key" type="text" maxlength="16" value="color" autocomplete="off" spellcheck="false">
+        <label for="op-value">Value</label>
+        <input id="op-value" type="text" maxlength="32" value="teal" autocomplete="off" spellcheck="false">
+        <label for="op-node">Ask</label>
+        <select id="op-node"></select>
+        <button type="submit" class="default">Send</button>
+      </div>
+      <div class="list field-border" id="ops" role="log" aria-label="Requests" tabindex="0"></div>
+      <div class="field-row">
+        <input type="checkbox" id="autowrite"><label for="autowrite">Keep writing x, y and z in the background</label>
+      </div>
+    </form>
+  </section>
+
+  <section class="window" id="w-legend" data-icon="legend" data-title="Messages">
+    <div class="window-body" id="legend"></div>
+  </section>
+
+  <section class="window" id="w-controls" data-icon="clock" data-title="Time and network">
+    <div class="window-body">
+      <fieldset>
+        <legend>Time</legend>
+        <div class="field-row">
+          <button type="button" id="run">Pause</button>
+          <button type="button" id="step">Step</button>
+          <span id="speed-text" class="grow"></span>
+        </div>
+        <div class="field-row speed">
+          <label for="speed">Slow</label>
+          <input id="speed" type="range" min="0" max="7" step="1" aria-describedby="speed-text">
+          <span>Fast</span>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Network</legend>
+        <table class="sides" id="sides"></table>
+        <div class="field-row">
+          <button type="button" id="split">Split</button>
+          <button type="button" id="heal">Heal</button>
+          <span id="net-text" class="grow"></span>
+        </div>
+        <div class="field-row">
+          <label for="loss">Messages lost</label>
+          <select id="loss">
+            <option value="0">none</option>
+            <option value="0.1">1 in 10</option>
+            <option value="0.3">3 in 10</option>
+            <option value="0.5">half</option>
+          </select>
+        </div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="window" id="w-log" data-icon="log" data-title="Event log" data-resize>
+    <div class="window-body">
+      <div class="log-filter" role="group" aria-label="Filter" id="log-kinds"></div>
+      <div class="list field-border" id="events" tabindex="0" role="region" aria-label="Events">
+        <table class="events">
+          <thead><tr><th scope="col">Time</th><th scope="col">What happened</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="status-bar">
+      <p class="status-bar-field" id="log-count">No events yet</p>
+      <p class="status-bar-field grip-field"><span class="grip" aria-hidden="true"></span></p>
+    </div>
+  </section>
+
+  <section class="window" id="w-readme" data-icon="readme" data-title="What is Raft" data-closed>
+    <div class="window-body readme field-border" tabindex="0" role="region" aria-label="What is Raft">
+      <p>Raft keeps several computers agreed on one list of commands, the log, even when some of them crash or the network between them fails. If every computer runs the same log in the same order, they all hold the same data. Here the data is a small key-value store on five nodes.</p>
+      <p><b>One leader.</b> Clients send writes to the leader. It adds each one to its own log and copies it to the others. Between writes it sends heartbeats to say it is still there.</p>
+      <p><b>A majority decides.</b> Once three of the five nodes have an entry, it is committed. It can no longer be lost, and the client gets its answer. Two nodes can fail and the rest carry on.</p>
+      <p><b>Elections.</b> Every follower has a timer that each message from the leader resets. If it runs out, the follower starts a new term and asks for votes. A node votes once per term, and only for a node whose log is at least as complete as its own, so a winner always has every committed entry.</p>
+      <p><b>Repair.</b> A node that was away finds the last entry it shares with the leader, throws away anything after it, and copies the rest. If the leader no longer keeps entries that old, it sends a snapshot of the data instead.</p>
+      <p>What you see is the real implementation running on a simulated network, slowed down. Nothing is scripted. "Try this" walks through three failures worth watching.</p>
+    </div>
+  </section>
+
+  <canvas id="packets" aria-hidden="true"></canvas>
+</main>
+
+<footer id="taskbar">
+  <button type="button" id="start" aria-haspopup="menu" aria-expanded="false"><img data-icon="raft" alt=""><b>Start</b></button>
+  <div id="tasks" role="group" aria-label="Windows"></div>
+  <div id="tray">
+    <button type="button" id="tray-run" aria-label="Pause"><img data-icon="running" alt=""></button>
+    <span id="clock" title="Simulated time">0.000 s</span>
+  </div>
+</footer>
+
+<template id="node-window">
+  <section class="window node">
+    <div class="window-body">
+      <div class="node-top">
+        <img class="node-face" data-icon="follower-32" alt="">
+        <dl>
+          <div data-help="term"><dt>Term</dt><dd data-f="term"></dd></div>
+          <div data-help="vote"><dt>Voted for</dt><dd data-f="vote"></dd></div>
+          <div data-help="commit"><dt>Committed</dt><dd data-f="commit"></dd></div>
+          <div data-help="last"><dt>Last entry</dt><dd data-f="last"></dd></div>
+        </dl>
+        <div class="timer" data-help="timer">
+          <span data-f="timer-name"></span>
+          <div class="bar"><div></div></div>
+          <span data-f="timer-text"></span>
+        </div>
+      </div>
+      <div class="stop" hidden></div>
+      <div class="strip" data-help="log" role="img"></div>
+      <div class="field-row node-buttons">
+        <button type="button" data-do="power">Crash</button>
+        <button type="button" data-do="properties">Properties</button>
+      </div>
+    </div>
+    <div class="status-bar">
+      <p class="status-bar-field" data-f="status"></p>
+      <p class="status-bar-field narrow" data-f="side"></p>
+    </div>
+  </section>
+</template>
+
+<noscript><p class="noscript">This page draws a live simulation and needs JavaScript.</p></noscript>
+</body>
+</html>

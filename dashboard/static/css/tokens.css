@@ -1,0 +1,66 @@
+/* Every color, size and timing the dashboard uses. app.css and the canvas
+   code (js/wire.js) both read their values from here. docs/DESIGN.md explains
+   the choices. */
+:root {
+  /* System colors: the stock scheme of the period, from its 16-color palette. */
+  --desktop: #008080;
+  --desktop-wire: #5fb0b0;
+  --face: #c0c0c0;
+  --face-light: #dfdfdf;
+  --highlight: #ffffff;
+  --shadow: #808080;
+  --dark-shadow: #0a0a0a;
+  --ink: #000000;
+  --field: #ffffff;
+  --select: #000080;
+  --select-ink: #ffffff;
+  --caption-from: #000080;
+  --caption-to: #1084d0;
+  /* The original inactive caption is too pale to read at a glance, and here
+     most captions are inactive most of the time. Starts darker. */
+  --caption-off-from: #6e6e6e;
+  --caption-off-to: #b0b0b0;
+  --caption-ink: #ffffff;
+  --tip: #ffffe1;
+  --stop: #0000aa; /* the screen of a crashed node */
+  --stop-ink: #ffffff;
+  --bad: #a00000;
+  --good: #006000;
+
+  /* Terms. Eight colors from the same palette, ordered so that neighbors
+     never look alike. Term n uses color (n - 1) mod 8. Each pair is at least
+     4.5:1. The number is always printed too. */
+  --term-1: #000080; --term-1-ink: #ffffff;
+  --term-2: #ffff00; --term-2-ink: #000000;
+  --term-3: #800000; --term-3-ink: #ffffff;
+  --term-4: #00ffff; --term-4-ink: #000000;
+  --term-5: #800080; --term-5-ink: #ffffff;
+  --term-6: #00ff00; --term-6-ink: #000000;
+  --term-7: #005000; --term-7-ink: #ffffff;
+  --term-8: #ff8080; --term-8-ink: #000000;
+
+  /* Type: one bitmap face at the one size it was drawn for. */
+  --font: "Pixelated MS Sans Serif", "MS Sans Serif", Tahoma, Arial, sans-serif;
+  --font-stop: "Courier New", Courier, monospace;
+  --text: 11px;
+  --line: 13px;
+
+  /* Space. Dialog spacing of the period: 4 between related, 8 around. */
+  --gap-1: 2px;
+  --gap-2: 4px;
+  --gap-3: 8px;
+  --pad: 6px;
+
+  /* Sizes. */
+  --caption-h: 18px;
+  --button-h: 23px;
+  --row: 16px;
+  --taskbar-h: 28px;
+  --node-w: 268px;
+  --cell-w: 22px;
+  --cell-h: 17px;
+  --sprite: 16px;
+
+  /* Phones draw one bitmap pixel as four device pixels on a 3x screen. */
+  --phone-zoom: 1.33333;
+}
