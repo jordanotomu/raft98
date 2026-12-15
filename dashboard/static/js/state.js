@@ -117,10 +117,13 @@ export async function send(command, args = {}) {
     throw new Error("The demo is not answering. Check that raft98 demo is still running.");
   }
   const body = await resp.json();
-  if (!resp.ok) throw new Error(body.error);
+  if (!resp.ok) throw new Error(sentence(body.error));
   while (state.seq < body.seq) await new Promise((resolve) => listeners.next.push(resolve));
   return body;
 }
+
+// Go errors are fragments; people get sentences.
+const sentence = (s) => s[0].toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? "" : ".");
 
 export async function inspect(id) {
   const resp = await fetch(`api/node/${id}`);

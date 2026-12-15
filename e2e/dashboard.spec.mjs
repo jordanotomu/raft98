@@ -108,7 +108,7 @@ test("put, get and delete through the client window", async ({ page }) => {
   await expect(first).toContainText("Committed as entry");
   await page.locator("#op-key").fill("");
   await page.getByRole("button", { name: "Send" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("type a key first");
+  await expect(page.getByRole("alertdialog")).toContainText("Type a key first.");
   await page.keyboard.press("Enter");
   await expect(page.locator("#op-key")).toBeFocused();
   problems = problems.filter((p) => !p.includes("400")); // the refusal above
