@@ -31,6 +31,5 @@ jobs:
       - run: npm ci
         working-directory: e2e
       # The runner image already has Chrome, which the tests use.
-        working-directory: e2e
       - run: npx playwright test
         working-directory: e2e
