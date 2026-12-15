@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/jordanotomu/raft98/raft"
 )
 
 // Client talks to a raft98 cluster over HTTP. It finds the leader by
@@ -131,4 +133,21 @@ func (c *Client) post(ctx context.Context, id int, body []byte) (Result, error) 
 		return Result{}, err
 	}
 	return res, nil
+}
+
+// FetchStatus asks one node for its Raft status.
+func FetchStatus(ctx context.Context, addr string) (raft.Status, error) {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	var st raft.Status
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, addr+"/status", nil)
+	if err != nil {
+		return st, err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return st, err
+	}
+	defer resp.Body.Close()
+	return st, json.NewDecoder(resp.Body).Decode(&st)
 }
