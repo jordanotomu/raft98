@@ -56,9 +56,39 @@ type Config struct {
 type Hooks struct {
 	// OnMessage is called when a message is sent (or lost at send time).
 	OnMessage func(MessageEvent)
-	// OnEvent is called with a human-readable description of notable
-	// events: elections, crashes, partitions, client operations.
-	OnEvent func(at int64, text string)
+	// OnEvent is called on elections, crashes, restarts, partitions and
+	// other notable events.
+	OnEvent func(Event)
+	// OnApply is called for every entry a node applies, OnRestore when a
+	// node installs a snapshot (from disk at boot, or from the leader).
+	OnApply   func(id int, e raft.Entry)
+	OnRestore func(id int, s raft.Snapshot)
+}
+
+// EventKind classifies an Event.
+type EventKind string
+
+// Event kinds.
+const (
+	EventElection  EventKind = "election" // a node became a candidate
+	EventLeader    EventKind = "leader"   // a candidate won
+	EventStepDown  EventKind = "stepdown" // a leader became a follower
+	EventCrash     EventKind = "crash"
+	EventRestart   EventKind = "restart"
+	EventPause     EventKind = "pause"
+	EventResume    EventKind = "resume"
+	EventPartition EventKind = "partition"
+	EventHeal      EventKind = "heal"
+)
+
+// Event is something notable that happened to a node (or, with Node 0, to the
+// network) at a simulated time.
+type Event struct {
+	At   int64
+	Kind EventKind
+	Node int
+	Term uint64
+	Text string
 }
 
 // MessageEvent describes one message on the simulated wire.
@@ -229,9 +259,9 @@ func (c *Cluster) RunUntil(t int64) {
 // RunFor advances the simulation by d milliseconds.
 func (c *Cluster) RunFor(d int64) { c.RunUntil(c.now + d) }
 
-func (c *Cluster) event(format string, args ...any) {
+func (c *Cluster) event(kind EventKind, node int, term uint64, format string, args ...any) {
 	if c.cfg.Hooks.OnEvent != nil {
-		c.cfg.Hooks.OnEvent(c.now, fmt.Sprintf(format, args...))
+		c.cfg.Hooks.OnEvent(Event{At: c.now, Kind: kind, Node: node, Term: term, Text: fmt.Sprintf(format, args...)})
 	}
 }
 
@@ -239,11 +269,26 @@ func (c *Cluster) event(format string, args ...any) {
 func (c *Cluster) boot(n *Node) {
 	n.incarnation++
 	inc := n.incarnation
-	hooks := kv.Hooks{}
 	if c.Checker != nil {
 		c.Checker.onBoot(n) // before NewReplica, which may restore a snapshot
-		hooks.OnApply = c.Checker.onApply
-		hooks.OnRestore = c.Checker.onRestore
+	}
+	hooks := kv.Hooks{
+		OnApply: func(id int, e raft.Entry) {
+			if c.Checker != nil {
+				c.Checker.onApply(id, e)
+			}
+			if c.cfg.Hooks.OnApply != nil {
+				c.cfg.Hooks.OnApply(id, e)
+			}
+		},
+		OnRestore: func(id int, s raft.Snapshot) {
+			if c.Checker != nil {
+				c.Checker.onRestore(id, s)
+			}
+			if c.cfg.Hooks.OnRestore != nil {
+				c.cfg.Hooks.OnRestore(id, s)
+			}
+		},
 	}
 	rep, err := kv.NewReplica(kv.Config{
 		ID:               n.ID,
@@ -287,14 +332,18 @@ func (c *Cluster) observe(n *Node) {
 		c.Checker.observe(c, n, st)
 	}
 	key := roleKey{term: st.Term, role: st.Role, valid: true}
-	if c.roles[n.ID-1] != key {
+	if prev := c.roles[n.ID-1]; prev != key {
 		c.roles[n.ID-1] = key
-		switch st.Role {
-		case raft.Leader:
+		switch {
+		case st.Role == raft.Leader:
 			c.Stats.Elections++
-			c.event("node %d is leader for term %d", n.ID, st.Term)
-		case raft.Candidate:
-			c.event("node %d starts election for term %d", n.ID, st.Term)
+			c.event(EventLeader, n.ID, st.Term, "node %d is leader for term %d", n.ID, st.Term)
+		case st.Role == raft.Candidate:
+			c.event(EventElection, n.ID, st.Term, "node %d starts election for term %d", n.ID, st.Term)
+		case prev.valid && prev.role == raft.Leader && st.Term == prev.term:
+			c.event(EventStepDown, n.ID, st.Term, "node %d steps down: no answer from a majority", n.ID)
+		case prev.valid && prev.role == raft.Leader:
+			c.event(EventStepDown, n.ID, st.Term, "node %d steps down: it has seen term %d", n.ID, st.Term)
 		}
 	}
 }
@@ -316,7 +365,7 @@ func (c *Cluster) Crash(id int) {
 	n.incarnation++
 	c.roles[id-1] = roleKey{}
 	c.Stats.Crashes++
-	c.event("node %d crashed", id)
+	c.event(EventCrash, id, 0, "node %d crashed", id)
 }
 
 // Pause freezes a running node, as a long GC pause or a stopped VM would:
@@ -329,7 +378,7 @@ func (c *Cluster) Pause(id int) {
 	}
 	n.paused = true
 	c.Stats.Pauses++
-	c.event("node %d paused", id)
+	c.event(EventPause, id, 0, "node %d paused", id)
 }
 
 // Resume unfreezes a paused node and delivers what queued up, in a
@@ -342,7 +391,7 @@ func (c *Cluster) Resume(id int) {
 	n.paused = false
 	held := n.held
 	n.held = nil
-	c.event("node %d resumed with %d queued events", id, len(held))
+	c.event(EventResume, id, 0, "node %d resumed with %d queued events", id, len(held))
 	for _, fn := range held {
 		c.After(c.rng.Int64N(5), fn)
 	}
@@ -355,8 +404,9 @@ func (c *Cluster) Restart(id int) {
 		return
 	}
 	c.Stats.Restarts++
-	c.event("node %d restarted (term %d, %d log entries on disk)", id,
-		mustLoad(n.Storage).HardState.Term, len(mustLoad(n.Storage).Entries))
+	disk := mustLoad(n.Storage)
+	c.event(EventRestart, id, disk.HardState.Term, "node %d restarted (term %d, %d log entries on disk)", id,
+		disk.HardState.Term, len(disk.Entries))
 	c.boot(n)
 }
 
@@ -380,7 +430,7 @@ func (c *Cluster) Partition(groups ...[]int) {
 		}
 	}
 	c.Stats.Partitions++
-	c.event("network partitioned: %v", groups)
+	c.event(EventPartition, 0, 0, "network partitioned: %v", groups)
 }
 
 // Heal removes any partition.
@@ -388,7 +438,7 @@ func (c *Cluster) Heal() {
 	for i := range c.group {
 		c.group[i] = 0
 	}
-	c.event("network healed")
+	c.event(EventHeal, 0, 0, "network healed")
 }
 
 // Groups returns the current partition group of each node, indexed by ID-1.
@@ -423,29 +473,35 @@ func (c *Cluster) Leader() int {
 func (c *Cluster) Submit(id int, op kv.Op, done func(kv.Result)) {
 	d := c.delay()
 	c.emitClient("ClientRequest", 0, id, d, op.String(), true)
-	c.After(d, func() {
-		n := c.Node(id)
-		if !n.Up() {
-			return
+	c.After(d, func() { c.arrive(id, op, done) })
+}
+
+// arrive hands a client request to node id.
+func (c *Cluster) arrive(id int, op kv.Op, done func(kv.Result)) {
+	n := c.Node(id)
+	if !n.Up() {
+		return
+	}
+	if n.paused {
+		n.held = append(n.held, func() { c.arrive(id, op, done) })
+		return
+	}
+	n.Replica.Submit(op, func(res kv.Result) {
+		d := c.delay()
+		label := string(res.Err)
+		switch {
+		case res.Err != kv.OK:
+		case op.Kind != kv.OpGet:
+			label = "ok"
+		case res.Found:
+			label = fmt.Sprintf("%q", res.Value)
+		default:
+			label = "not found"
 		}
-		if n.paused {
-			n.held = append(n.held, func() { c.Submit(id, op, done) })
-			return
-		}
-		n.Replica.Submit(op, func(res kv.Result) {
-			d := c.delay()
-			label := string(res.Err)
-			if res.Err == kv.OK {
-				label = "ok"
-				if op.Kind == kv.OpGet {
-					label = fmt.Sprintf("%q", res.Value)
-				}
-			}
-			c.emitClient("ClientReply", id, 0, d, label, res.Err == kv.OK)
-			c.After(d, func() { done(res) })
-		})
-		c.observe(n)
+		c.emitClient("ClientReply", id, 0, d, label, res.Err == kv.OK)
+		c.After(d, func() { done(res) })
 	})
+	c.observe(n)
 }
 
 func (c *Cluster) emitClient(typ string, from, to int, d int64, label string, ok bool) {

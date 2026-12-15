@@ -80,8 +80,8 @@ func Run(sc Scenario) (rep Report) {
 		sc.Nodes, sc.Clients, cfg.MaxDelayMs, cfg.DupRate, maxDrop, cfg.MaxEntries, cfg.SnapshotEvery, cfg.CrashAfterSend)
 
 	var trace []string
-	cfg.Hooks.OnEvent = func(at int64, text string) {
-		trace = append(trace, fmt.Sprintf("%7dms  %s", at, text))
+	cfg.Hooks.OnEvent = func(e Event) {
+		trace = append(trace, fmt.Sprintf("%7dms  %s", e.At, e.Text))
 		if len(trace) > 400 {
 			trace = trace[len(trace)-200:]
 		}

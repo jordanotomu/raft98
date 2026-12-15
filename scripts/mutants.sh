@@ -24,6 +24,8 @@ MUTANTS=(
   'follower-commit-past-verified-prefix|raft/raft.go|s/if c := min\(m\.LeaderCommit, lastNew\); c > r\.commit \{/if c := min(m.LeaderCommit, r.log.lastIndex()); c > r.commit {/'
   'no-conflict-truncation|raft/raft.go|s/r\.log\.truncateFrom\(e\.Index\)\n\t\tr\.log\.append\(ents\[i:\]\.\.\.\)/if e.Index > r.log.lastIndex() { r.log.append(ents[i:]...) }/'
   'read-without-leadership-check|raft/raft.go|s/if r\.quorum\(\) == 1 \{\n\t\tr\.readStates/if true {\n\t\tr.readStates/'
+  'quorum-is-half|raft/raft.go|s/return len\(r\.peers\)\/2 \+ 1/return max(1, len(r.peers)\/2)/'
+  'interrupted-snapshot-leaves-stale-wal|raft/filestorage.go|s/return s\.rewriteWAL\(s\.state\.Entries\)/return nil/'
   'no-exactly-once-dedup|kv/store.go|s/ok && op\.Seq <= sess\.Seq/ok \&\& false/'
   'snapshot-drops-sessions|kv/store.go|s/Sessions map\[uint64\]session `json:"sessions"`/Sessions map[uint64]session `json:"-"`/'
 )

@@ -13,6 +13,8 @@ import (
 // caught at the step where it happens, not just in the final state.
 //
 //   - Election Safety: at most one leader per term.
+//   - Leader Append-Only: a leader never overwrites or deletes entries in its
+//     own log.
 //   - Log Matching: if two logs hold an entry with the same index and term,
 //     the logs are identical up to that index.
 //   - Leader Completeness: an entry committed in term T is present in the log
@@ -30,6 +32,7 @@ type Checker struct {
 	snapDigests map[uint64]uint64    // snapshot index -> digest of its data
 	lastCommit  map[int]uint64       // node -> commit index, this incarnation
 	lastApplied map[int]uint64       // node -> applied index, this incarnation
+	leading     map[int]leaderTail   // node -> end of its log when last seen leading
 	observed    int                  // observations since last log check
 	Counts      CheckCounts          // how much checking was done
 	Violations  []string
@@ -42,6 +45,8 @@ type CheckCounts struct {
 	EntriesApplied   int // applies checked for state machine safety
 	LogMatchingScans int // full pairwise log comparisons
 }
+
+type leaderTail struct{ term, lastIndex, lastTerm uint64 }
 
 type commitRec struct {
 	term       uint64 // term of the committed entry
@@ -61,6 +66,7 @@ func newChecker() *Checker {
 		snapDigests: map[uint64]uint64{},
 		lastCommit:  map[int]uint64{},
 		lastApplied: map[int]uint64{},
+		leading:     map[int]leaderTail{},
 	}
 }
 
@@ -85,6 +91,7 @@ func digest(b []byte) uint64 {
 func (k *Checker) onBoot(n *Node) {
 	k.lastCommit[n.ID] = 0
 	k.lastApplied[n.ID] = 0
+	delete(k.leading, n.ID)
 }
 
 func (k *Checker) onApply(id int, e raft.Entry) {
@@ -132,6 +139,12 @@ func (k *Checker) observe(c *Cluster, n *Node, st raft.Status) {
 			k.leaders[st.Term] = n.ID
 			k.checkLeaderCompleteness(n.ID, r, st)
 		}
+		if was, ok := k.leading[n.ID]; ok && was.term == st.Term && was.lastIndex > st.SnapIndex {
+			if t, ok := r.EntryTerm(was.lastIndex); !ok || t != was.lastTerm {
+				k.fail("LEADER APPEND-ONLY: leader %d of term %d changed its own entry %d", n.ID, st.Term, was.lastIndex)
+			}
+		}
+		k.leading[n.ID] = leaderTail{st.Term, st.LastIndex, st.LastTerm}
 	}
 
 	if st.Commit < k.lastCommit[n.ID] {
