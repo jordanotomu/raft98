@@ -398,6 +398,21 @@ func TestConflictingSuffixRepairedWithFastBacktrack(t *testing.T) {
 	}
 }
 
+// Figure 2, AppendEntries step 5: a follower may only commit up to the last
+// entry this message proved matches the leader, not up to its own last
+// index. Entries beyond that point may be a stale suffix from an old term.
+func TestFollowerCommitBoundedByVerifiedPrefix(t *testing.T) {
+	st := NewMemoryStorage()
+	st.Append([]Entry{{Index: 1, Term: 1}, {Index: 2, Term: 1}, {Index: 3, Term: 1, Data: []byte("stale")}})
+	st.SetHardState(HardState{Term: 2})
+	r, _ := New(Config{ID: 2, Peers: []int{1, 2, 3}, Storage: st})
+	r.Step(Message{Type: MsgApp, From: 1, To: 2, Term: 2, PrevLogIndex: 1, PrevLogTerm: 1,
+		Entries: []Entry{{Index: 2, Term: 1}}, LeaderCommit: 5})
+	if c := r.Status().Commit; c != 2 {
+		t.Fatalf("commit = %d, want 2 (index 3 was not verified by this message)", c)
+	}
+}
+
 // A delayed AppendEntries that arrives after a newer one must not truncate
 // entries the follower already acknowledged.
 func TestStaleAppendDoesNotTruncate(t *testing.T) {
