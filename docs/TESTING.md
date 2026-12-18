@@ -37,8 +37,8 @@ PASS
 ok  	github.com/jordanotomu/raft98/sim	6.516s
 ```
 
-The same test takes any number of seeds. 100,000 took two minutes on an M-series
-laptop and found nothing:
+The same test takes any number of seeds. 100,000 took two minutes on an Apple M4 Pro
+and found nothing:
 
 ```
 $ go test ./sim -run TestRandomizedFaults -seeds 100000 -timeout 60m
