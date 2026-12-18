@@ -37,6 +37,15 @@ PASS
 ok  	github.com/jordanotomu/raft98/sim	6.516s
 ```
 
+The same test takes any number of seeds. 100,000 took two minutes on an M-series
+laptop and found nothing:
+
+```
+$ go test ./sim -run TestRandomizedFaults -seeds 100000 -timeout 60m
+    scenario_test.go:89: 100000 seeds in 1m59.262s: 1020081 simulated seconds, 31268570 client ops, 523925049 messages (112819988 dropped), 1713634 crashes, 716734 partitions, 1215699 elections, 846539905 node-state safety checks, 89856133 applies checked, 0 histories inconclusive
+--- PASS: TestRandomizedFaults (119.26s)
+```
+
 A run depends only on its seed. If one fails, it prints the command to replay it:
 
 ```
